@@ -1,0 +1,57 @@
+<tr id="perm-row-{{ perm.pk }}">
+  <td class="fw-medium">{{ perm.get_module_display }}</td>
+  {% for field, val in perm_fields %}
+  {% endfor %}
+  <td class="text-center">
+    <button
+      type="button"
+      class="btn btn-sm {% if perm.can_view %}badge-deli{% else %}btn-ghost-secondary{% endif %}"
+      {% if can_edit and perm.role != 'admin' %}
+        hx-post="{% url 'accounts:toggle_permission' perm.pk 'can_view' %}"
+        hx-target="#perm-row-{{ perm.pk }}"
+        hx-swap="outerHTML"
+      {% else %}disabled{% endif %}
+    >
+      {% if perm.can_view %}SÍ{% else %}—{% endif %}
+    </button>
+  </td>
+  <td class="text-center">
+    <button
+      type="button"
+      class="btn btn-sm {% if perm.can_create %}badge-deli{% else %}btn-ghost-secondary{% endif %}"
+      {% if can_edit and perm.role != 'admin' %}
+        hx-post="{% url 'accounts:toggle_permission' perm.pk 'can_create' %}"
+        hx-target="#perm-row-{{ perm.pk }}"
+        hx-swap="outerHTML"
+      {% else %}disabled{% endif %}
+    >
+      {% if perm.can_create %}SÍ{% else %}—{% endif %}
+    </button>
+  </td>
+  <td class="text-center">
+    <button
+      type="button"
+      class="btn btn-sm {% if perm.can_edit %}badge-deli{% else %}btn-ghost-secondary{% endif %}"
+      {% if can_edit and perm.role != 'admin' %}
+        hx-post="{% url 'accounts:toggle_permission' perm.pk 'can_edit' %}"
+        hx-target="#perm-row-{{ perm.pk }}"
+        hx-swap="outerHTML"
+      {% else %}disabled{% endif %}
+    >
+      {% if perm.can_edit %}SÍ{% else %}—{% endif %}
+    </button>
+  </td>
+  <td class="text-center">
+    <button
+      type="button"
+      class="btn btn-sm {% if perm.can_approve %}badge-cured{% else %}btn-ghost-secondary{% endif %}"
+      {% if can_edit and perm.role != 'admin' %}
+        hx-post="{% url 'accounts:toggle_permission' perm.pk 'can_approve' %}"
+        hx-target="#perm-row-{{ perm.pk }}"
+        hx-swap="outerHTML"
+      {% else %}disabled{% endif %}
+    >
+      {% if perm.can_approve %}SÍ{% else %}—{% endif %}
+    </button>
+  </td>
+</tr>

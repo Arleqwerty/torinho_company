@@ -1,0 +1,175 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Iniciar sesión · TORINHO</title>
+    <link rel="icon" type="image/png" href="{% static 'img/torinho-logo.png' %}" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&family=Archivo:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta21/dist/css/tabler.min.css"
+    />
+    <link rel="stylesheet" href="{% static 'css/ticket-frial.css' %}" />
+    <style>
+      .login-shell {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        background: var(--tf-paper);
+      }
+      .login-card {
+        width: 100%;
+        max-width: 400px;
+        background: var(--tf-paper-raised);
+        border: 1px solid var(--tf-line);
+        border-radius: 6px;
+        overflow: hidden;
+        box-shadow: 0 10px 30px rgba(34, 31, 26, 0.08);
+      }
+      .login-card-head {
+        background: var(--tf-maroon);
+        color: #f3ede1;
+        padding: 1.5rem 1.75rem 1.35rem;
+        text-align: center;
+        border-bottom: 3px solid var(--tf-amber);
+      }
+      .login-logo {
+        width: 84px;
+        height: 84px;
+        object-fit: cover;
+        border-radius: 10px;
+        border: 2px solid rgba(255, 246, 232, 0.25);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+        margin: 0 auto 0.75rem;
+        display: block;
+      }
+      .login-card-head .brand-title {
+        font-family: "Archivo Narrow", sans-serif;
+        font-size: 2rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        line-height: 1;
+      }
+      .login-card-head .brand-sub {
+        margin-top: 0.35rem;
+        font-size: 0.7rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: #d6beb3;
+      }
+      .login-card-body {
+        padding: 1.75rem;
+      }
+      .demo-toggle summary {
+        cursor: pointer;
+        list-style: none;
+        font-size: 0.75rem;
+        color: var(--tf-ink-soft);
+        text-align: center;
+      }
+      .demo-toggle summary::-webkit-details-marker {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="login-shell">
+      <div
+        class="login-card"
+        x-data="{ email: '{{ email_value|default:'' }}', password: '' }"
+      >
+        <div class="login-card-head">
+          <img
+            src="{% static 'img/torinho-logo.png' %}"
+            alt="TORINHO · Calidad y Sabor"
+            class="login-logo"
+          />
+          <div class="brand-title">TORINHO</div>
+          <div class="brand-sub">Calidad y Sabor · La Paz</div>
+        </div>
+
+        <div class="login-card-body">
+          <h1 class="tf-narrow fs-3 fw-bold text-uppercase text-center mb-1">
+            Iniciar sesión
+          </h1>
+          <p class="text-muted small text-center mb-4">
+            Ingresa con tu correo electrónico y contraseña
+          </p>
+
+          {% if error %}
+            <div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>
+          {% endif %}
+
+          <form method="post" action="{% url 'accounts:login' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}" />
+
+            <div class="mb-3">
+              <label class="form-label small fw-semibold" for="id_email">
+                Correo electrónico
+              </label>
+              <input
+                id="id_email"
+                name="email"
+                type="email"
+                class="form-control"
+                required
+                autofocus
+                autocomplete="username"
+                placeholder="correo@torinho.bo"
+                x-model="email"
+              />
+            </div>
+
+            <div class="mb-4">
+              <label class="form-label small fw-semibold" for="id_password">
+                Contraseña
+              </label>
+              <input
+                id="id_password"
+                name="password"
+                type="password"
+                class="form-control"
+                required
+                autocomplete="current-password"
+                placeholder="••••••••"
+                x-model="password"
+              />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">
+              Entrar
+            </button>
+          </form>
+
+          <details class="demo-toggle mt-4 pt-3 border-top">
+            <summary>Cuentas de prueba</summary>
+            <div class="list-group list-group-flush mt-2">
+              {% for acc in demo_accounts %}
+                <button
+                  type="button"
+                  class="list-group-item list-group-item-action d-flex justify-content-between align-items-center px-2 py-1 small"
+                  @click="email='{{ acc.email }}'; password='{{ acc.password }}'"
+                >
+                  <span>{{ acc.label }}</span>
+                  <span class="fw-bold" style="color: var(--tf-cured);">Usar</span>
+                </button>
+              {% endfor %}
+            </div>
+          </details>
+        </div>
+      </div>
+    </main>
+
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+  </body>
+</html>

@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Cobros y Cuentas por Cobrar{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center">
+    <div class="col">
+      <h1 class="page-title mb-1">Cuentas por Cobrar (CxC) y Conciliación</h1>
+      <div class="text-muted small">
+        Compara ventas despachadas vs. montos ingresados, identifica deudores exactos y genera el asiento de cobro (Caja/Banco vs. 1121 CxC).
+      </div>
+    </div>
+    <div class="col-auto">
+      <a href="{% url 'treasury:cash_and_cxp' %}" class="btn btn-secondary">
+        <i class="ti ti-cash-register me-1"></i>Arqueo de Caja y CxP
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="price-window">
+      <span class="pw-label">Total Esperado (Notas)</span>
+      <span class="pw-value">Bs {{ total_expected|floatformat:2 }}</span>
+      <span class="pw-sub">Ventas cobrables despachadas</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Total Cobrado</span>
+      <span class="pw-value">Bs {{ total_collected|floatformat:2 }}</span>
+      <span class="pw-sub">Contado + abonos CxC</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window {% if total_receivable > 0 %}{% else %}light{% endif %}">
+      <span class="pw-label">Por Cobrar (Deudores)</span>
+      <span class="pw-value">Bs {{ total_receivable|floatformat:2 }}</span>
+      <span class="pw-sub">{{ debtor_orders_count }} notas con saldo</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Abonos Registrados</span>
+      <span class="pw-value">{{ payments|length }}</span>
+      <span class="pw-sub">Contabilizados en Diario</span>
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards">
+  <!-- Notas con saldo pendiente -->
+  <div class="col-12 col-lg-7">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Clientes Deudores · Saldos Pendientes</h3>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for o in pending_orders %}
+          <div class="list-group-item">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+              <div>
+                <span class="badge badge-cured me-1">{{ o.sales_note_number }}</span>
+                <strong>{{ o.client.name }}</strong>
+                <div class="small text-muted">
+                  Despacho: {{ o.dispatch_date|date:"d/m/Y" }} · Total Bs {{ o.billable_total|floatformat:2 }} · Pagado Bs {{ o.paid_amount|floatformat:2 }}
+                </div>
+              </div>
+              <div class="text-end">
+                <div class="text-danger fw-bold tabular">Saldo Bs {{ o.balance|floatformat:2 }}</div>
+              </div>
+            </div>
+
+            {% if can_create %}
+              <form method="post" action="{% url 'treasury:register_payment' o.pk %}" class="row g-2 align-items-center">
+                {% csrf_token %}
+                <div class="col-4 col-sm-3">
+                  <input type="number" step="0.01" min="0.01" max="{{ o.balance }}" name="amount" value="{{ o.balance|floatformat:2 }}" class="form-control form-control-sm tabular" required />
+                </div>
+                <div class="col-4 col-sm-3">
+                  <select name="method" class="form-select form-select-sm">
+                    {% for val, label in method_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+                  </select>
+                </div>
+                <div class="col-4 col-sm-3">
+                  <input type="text" name="reference" class="form-control form-control-sm" placeholder="Ref / QR" />
+                </div>
+                <div class="col-12 col-sm-3">
+                  <button type="submit" class="btn btn-sm btn-primary w-100">
+                    <i class="ti ti-cash me-1"></i>Cobrar
+                  </button>
+                </div>
+              </form>
+            {% endif %}
+          </div>
+        {% empty %}
+          <div class="list-group-item text-center text-muted py-4">¡Sin saldos pendientes! Todas las notas están cobradas.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Historial de cobros -->
+  <div class="col-12 col-lg-5">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Historial de Cobros Recientes</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-vcenter card-table mb-0">
+          <thead>
+            <tr><th>Fecha</th><th>Cliente / Nota</th><th class="text-end">Monto</th><th>Asiento</th></tr>
+          </thead>
+          <tbody>
+            {% for p in payments %}
+              <tr>
+                <td class="small tabular text-nowrap">{{ p.payment_date|date:"d/m/Y" }}</td>
+                <td class="small">
+                  <div class="fw-medium">{{ p.client.name }}</div>
+                  <div class="text-muted" style="font-size: 0.72rem;">{{ p.order.sales_note_number|default:p.order.code }} · {{ p.get_method_display }}</div>
+                </td>
+                <td class="text-end tabular fw-bold text-success">Bs {{ p.amount|floatformat:2 }}</td>
+                <td>
+                  {% if p.journal_entry %}
+                    <a href="{% url 'accounting:journal_list' %}?q={{ p.journal_entry.entry_number }}" class="badge badge-deli text-decoration-none">{{ p.journal_entry.entry_number }}</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-3">Sin cobros de crédito registrados aún.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

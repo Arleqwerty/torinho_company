@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nota de Venta {{ order.sales_note_number|default:order.code }} · TORINHO</title>
+    <style>
+      @page {
+        size: 58mm auto;
+        margin: 0;
+      }
+      body {
+        margin: 0;
+        padding: 12px;
+        background: #f3ede1;
+        font-family: "Courier New", Courier, monospace;
+        color: #111;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .actions {
+        margin-bottom: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: center;
+      }
+      .btn {
+        font-family: system-ui, sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 9px 14px;
+        border-radius: 4px;
+        border: 1px solid #3b1512;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .btn-primary {
+        background: #b23a2e;
+        color: #fff6e8;
+        border-color: #b23a2e;
+      }
+      .btn-dark {
+        background: #221f1a;
+        color: #d9a441;
+        border-color: #221f1a;
+      }
+      .btn-light {
+        background: #fbf7ee;
+        color: #221f1a;
+      }
+      .ticket {
+        width: 58mm;
+        background: #fff;
+        padding: 4mm 3mm;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+        font-size: 11px;
+        line-height: 1.3;
+      }
+      .center { text-align: center; }
+      .bold { font-weight: 700; }
+      .line { border-top: 1px dashed #222; margin: 5px 0; }
+      .row { display: flex; justify-content: space-between; gap: 4px; }
+      .small { font-size: 10px; }
+      @media print {
+        body { background: #fff; padding: 0; }
+        .actions { display: none !important; }
+        .ticket { box-shadow: none; width: 58mm; padding: 2mm; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="actions">
+      <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir (Navegador / PDF)</button>
+      <a href="{{ rawbt_url }}" class="btn btn-dark">Imprimir Bluetooth (RawBT Android)</a>
+      <button type="button" class="btn btn-light" onclick="window.close()">Cerrar</button>
+    </div>
+
+    <div class="ticket">
+      <div class="center bold" style="font-size: 14px;">TORINHO EMBUTIDOS</div>
+      <div class="center small">La Paz · Bolivia</div>
+      <div class="center small">NOTA DE VENTA INTERNA</div>
+      <div class="line"></div>
+      <div class="row"><span>Nota N.º:</span><span class="bold">{{ order.sales_note_number|default:order.code }}</span></div>
+      <div class="row"><span>Fecha:</span><span>{{ order.dispatch_date|date:"d/m/Y" }}</span></div>
+      <div class="row"><span>Cliente:</span><span class="bold">{{ order.client.name }}</span></div>
+      <div class="row"><span>Zona:</span><span>{{ order.client.zone|default:"La Paz" }}</span></div>
+      <div class="row"><span>Pago:</span><span>{{ order.get_payment_method_display }}</span></div>
+      <div class="line"></div>
+
+      {% for it in order.items.all %}
+        <div class="bold">
+          {{ it.product_name }}
+          {% if it.line_type != "venta" %}[{{ it.line_type|upper }}]{% endif %}
+        </div>
+        <div class="row small">
+          <span>{{ it.quantity|floatformat:1 }} {% if it.sale_type == "peso" %}kg{% else %}u{% endif %} × Bs {{ it.unit_price|floatformat:2 }}</span>
+          <span class="bold">
+            {% if it.line_type == "venta" %}Bs {{ it.billable_subtotal|floatformat:2 }}{% else %}Bs 0.00{% endif %}
+          </span>
+        </div>
+      {% endfor %}
+
+      <div class="line"></div>
+      <div class="row bold" style="font-size: 13px;">
+        <span>TOTAL COBRABLE:</span>
+        <span>Bs {{ order.billable_total|floatformat:2 }}</span>
+      </div>
+      <div class="row small">
+        <span>Pagado:</span>
+        <span>Bs {{ order.paid_amount|floatformat:2 }}</span>
+      </div>
+      <div class="row small bold">
+        <span>Saldo pendiente:</span>
+        <span>Bs {{ order.balance|floatformat:2 }}</span>
+      </div>
+      <div class="line"></div>
+      <div class="center small">Vendedor: {{ order.seller.full_name }}</div>
+      <div class="center small" style="margin-top: 6px;">¡Gracias por su preferencia!</div>
+    </div>
+  </body>
+</html>

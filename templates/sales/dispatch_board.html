@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Despacho y Notas de Venta{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center">
+    <div class="col">
+      <h1 class="page-title mb-1">Despacho, Notas de Venta y Conciliación</h1>
+      <div class="text-muted small">
+        Emisión de Nota de Venta (NV-XXXXX), descuento físico PT (FEFO), conciliación de kilos cobrables vs. no cobrables e impresión portátil 58 mm.
+      </div>
+    </div>
+    <div class="col-auto">
+      <form method="get" class="d-flex gap-2 align-items-center">
+        <input type="date" name="date" value="{{ target_date_str }}" class="form-control form-control-sm" onchange="this.form.submit()" />
+        <a href="{% url 'sales:orders_list' %}" class="btn btn-sm btn-secondary">Ver Pedidos</a>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Conciliación del día (ej. 100 kg = 90 kg venta + 10 kg promo / Bs esperado vs cobrado) -->
+<div class="row row-cards mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="price-window">
+      <span class="pw-label">Kilos Despachados ({{ target_date_str }})</span>
+      <span class="pw-value">{{ kg_total|floatformat:1 }} kg</span>
+      <span class="pw-sub">{{ kg_billable|floatformat:1 }} kg cobr. · {{ kg_non_billable|floatformat:1 }} kg promo/merma</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window">
+      <span class="pw-label">Ingreso Esperado</span>
+      <span class="pw-value">Bs {{ bs_expected|floatformat:2 }}</span>
+      <span class="pw-sub">Notas emitidas en fecha</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Ingresado al Contado</span>
+      <span class="pw-value">Bs {{ bs_collected|floatformat:2 }}</span>
+      <span class="pw-sub">Efectivo + QR recibido</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Diferencia / Por Cobrar</span>
+      <span class="pw-value">Bs {{ bs_pending|floatformat:2 }}</span>
+      <span class="pw-sub">Clientes a crédito (CxC)</span>
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards">
+  <!-- Pendientes por emitir Nota de Venta -->
+  <div class="col-12 col-lg-6">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Pendientes de Emisión de Nota ({{ pending_orders|length }})</h3>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for o in pending_orders %}
+          <div class="list-group-item">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="fw-bold">
+                  <span class="tf-narrow">{{ o.code }}</span> · {{ o.client.name }}
+                </div>
+                <div class="small text-muted">
+                  Despacho: {{ o.dispatch_date|date:"d/m/Y" }} · {{ o.get_payment_method_display }} · Vend: {{ o.seller.full_name }}
+                </div>
+                <div class="small mt-1">
+                  {% for it in o.items.all %}
+                    <span class="badge {% if it.line_type == 'venta' %}bg-secondary-lt{% else %}badge-cured{% endif %} me-1">
+                      {{ it.product_name }}: {{ it.quantity|floatformat:1 }}{% if it.line_type != 'venta' %} ({{ it.line_type }}){% endif %}
+                    </span>
+                  {% endfor %}
+                </div>
+              </div>
+              <div class="text-end">
+                <div class="tabular fw-bold mb-1">Bs {{ o.billable_total|floatformat:2 }}</div>
+                {% if can_dispatch %}
+                  <form method="post" action="{% url 'sales:order_dispatch' o.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-primary">
+                      <i class="ti ti-receipt-2 me-1"></i>Emitir Nota
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        {% empty %}
+          <div class="list-group-item text-center text-muted py-4">Todos los pedidos han sido despachados.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Notas emitidas del día -->
+  <div class="col-12 col-lg-6">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Notas de Venta Emitidas ({{ dispatched_today|length }})</h3>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for o in dispatched_today %}
+          <div class="list-group-item">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <div>
+                <span class="badge badge-deli me-1">{{ o.sales_note_number }}</span>
+                <strong>{{ o.client.name }}</strong>
+                <div class="small text-muted">
+                  {{ o.get_payment_method_display }} · Cobrable: Bs {{ o.billable_total|floatformat:2 }}
+                  {% if o.journal_entry %}
+                    · Asiento <a href="{% url 'accounting:journal_list' %}?q={{ o.journal_entry.entry_number }}">{{ o.journal_entry.entry_number }}</a>
+                  {% endif %}
+                </div>
+              </div>
+              <a href="{% url 'sales:sales_note_print' o.pk %}" target="_blank" class="btn btn-sm btn-secondary">
+                <i class="ti ti-printer me-1"></i>Ticket 58mm
+              </a>
+            </div>
+          </div>
+        {% empty %}
+          <div class="list-group-item text-center text-muted py-4">Sin notas emitidas en esta fecha.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

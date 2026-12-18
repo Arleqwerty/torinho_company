@@ -1,0 +1,62 @@
+<div class="table-responsive">
+  <table class="table table-vcenter card-table">
+    <thead>
+      <tr>
+        <th>Código</th>
+        <th>Ítem</th>
+        <th>Tipo</th>
+        <th class="text-end">Existencia</th>
+        <th class="text-end">Stock mín.</th>
+        <th class="text-end">Costo CPP</th>
+        <th class="text-end">Valorizado</th>
+        <th>Estado</th>
+        <th class="text-end">Kardex</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in materials %}
+        <tr {% if m.is_low_stock %}style="background: rgba(240, 216, 212, 0.35);"{% endif %}>
+          <td class="tf-narrow fw-bold">{{ m.code }}</td>
+          <td>
+            <div class="fw-medium">{{ m.name }}</div>
+            {% if m.notes %}<div class="text-muted small">{{ m.notes }}</div>{% endif %}
+          </td>
+          <td>
+            <span class="badge {% if m.category == 'carne' %}bg-warning-lt{% else %}bg-secondary-lt{% endif %}">
+              {% if m.category == "carne" %}Carne{% else %}Insumo{% endif %}
+            </span>
+          </td>
+          <td class="text-end tabular fw-semibold {% if m.is_low_stock %}text-danger{% endif %}">
+            {{ m.stock|floatformat:2 }} {{ m.unit }}
+          </td>
+          <td class="text-end tabular text-muted">{{ m.min_stock|floatformat:1 }} {{ m.unit }}</td>
+          <td class="text-end tabular">Bs {{ m.avg_cost|floatformat:2 }}</td>
+          <td class="text-end tabular fw-semibold">Bs {{ m.total_value|floatformat:2 }}</td>
+          <td>
+            {% if m.is_low_stock %}
+              <span class="badge badge-cured">COMPRAR</span>
+            {% else %}
+              <span class="badge badge-deli">OK</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <button
+              type="button"
+              class="btn btn-sm btn-secondary"
+              hx-get="{% url 'inventory:raw_material_kardex' m.pk %}"
+              hx-target="#kardex-modal-content"
+              data-bs-toggle="modal"
+              data-bs-target="#modal-kardex"
+            >
+              <i class="ti ti-history me-1"></i>Kardex
+            </button>
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="9" class="text-center text-muted py-4">Sin ítems para este filtro.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

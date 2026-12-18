@@ -1,0 +1,62 @@
+<div class="modal-header">
+  <div>
+    <h5 class="modal-title tf-narrow text-uppercase">Kardex PT · {{ product.code }} — {{ product.name }}</h5>
+    <div class="small text-muted">
+      Stock físico: <strong class="tabular text-dark">{{ product.stock|floatformat:2 }} {{ product.unit_label }}</strong> ·
+      Costo CPP: <strong class="tabular text-dark">Bs {{ product.unit_cost|floatformat:2 }}</strong>
+    </div>
+  </div>
+  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+</div>
+<div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+  {% if lots %}
+    <div class="mb-3">
+      <div class="small fw-bold text-uppercase text-muted mb-1">Lotes PT Activos (FEFO)</div>
+      <div class="d-flex flex-wrap gap-1">
+        {% for lot in lots %}
+          <span class="badge bg-secondary-lt">
+            {{ lot.lot_code }}: {{ lot.remaining_qty|floatformat:1 }} {{ product.unit_label }}
+            {% if lot.expiry_date %}· Vence {{ lot.expiry_date|date:"d/m/Y" }}{% endif %}
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+  <div class="table-responsive">
+    <table class="table table-sm table-vcenter">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Tipo</th>
+          <th>Ref.</th>
+          <th class="text-end">Cant.</th>
+          <th class="text-end">Costo U.</th>
+          <th class="text-end">Total</th>
+          <th class="text-end">Saldo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in movements %}
+          <tr>
+            <td class="small tabular text-nowrap">{{ m.created_at|date:"d/m H:i" }}</td>
+            <td><span class="badge bg-secondary-lt">{{ m.get_movement_type_display }}</span></td>
+            <td class="small">
+              <div class="fw-medium">{{ m.reference_code|default:"—" }}</div>
+              <div class="text-muted" style="font-size: 0.72rem;">{{ m.notes }}</div>
+            </td>
+            <td class="text-end tabular fw-semibold {% if m.quantity < 0 %}text-danger{% else %}text-success{% endif %}">
+              {% if m.quantity > 0 %}+{% endif %}{{ m.quantity|floatformat:2 }}
+            </td>
+            <td class="text-end tabular">Bs {{ m.unit_cost|floatformat:2 }}</td>
+            <td class="text-end tabular">Bs {{ m.total_cost|floatformat:2 }}</td>
+            <td class="text-end tabular fw-bold">{{ m.stock_after|floatformat:2 }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="text-center text-muted py-3">Sin movimientos en el Kardex PT.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

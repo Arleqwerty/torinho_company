@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Mapa de Clientes{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center g-2">
+    <div class="col">
+      <h1 class="page-title mb-1">Mapa de Ruta y Clientes · La Paz y El Alto</h1>
+      <div class="text-muted small">Pines rojos = saldo pendiente · Pines verdes = al día · Acceso directo a llamada, WhatsApp y Google Maps.</div>
+    </div>
+    <div class="col-auto">
+      <a href="{% url 'sales:clients_list' %}" class="btn btn-secondary btn-sm">
+        <i class="ti ti-users me-1"></i>Ver Directorio
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="card overflow-hidden">
+  <div id="torinho-map" style="height: 72vh; min-height: 420px; width: 100%;"></div>
+</div>
+
+{{ clients_json|json_script:"clients-map-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const clients = JSON.parse(document.getElementById("clients-map-data").textContent || "[]");
+  const map = L.map("torinho-map").setView([-16.508, -68.135], 13);
+
+  // Capa principal: Esri World Street Map (calles de La Paz y El Alto, 0 API key, sin bloqueos)
+  const esriStreets = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19,
+    attribution: "Tiles &copy; Esri",
+  });
+
+  // Capa alternativa 1: Esri Topográfico / Relieve
+  const esriTopo = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19,
+    attribution: "Tiles &copy; Esri",
+  });
+
+  // Capa alternativa 2: Satélite Esri
+  const esriSat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 19,
+    attribution: "Tiles &copy; Esri",
+  });
+
+  esriStreets.addTo(map);
+  L.control.layers(
+    {
+      "Calles (Esri)": esriStreets,
+      "Topográfico": esriTopo,
+      "Satélite": esriSat,
+    },
+    {},
+    { position: "topright" }
+  ).addTo(map);
+
+  const bounds = [];
+  clients.forEach((c) => {
+    const color = c.balance > 0 ? "#b23a2e" : "#2e6b50";
+    bounds.push([c.lat, c.lng]);
+    const marker = L.circleMarker([c.lat, c.lng], {
+      radius: 9,
+      color: "#221f1a",
+      weight: 2,
+      fillColor: color,
+      fillOpacity: 0.92,
+    }).addTo(map);
+
+    marker.bindPopup(`
+      <div style="min-width:195px;font-family:Archivo,sans-serif;">
+        <strong>${c.name}</strong><br/>
+        <span style="color:#6e6659;font-size:12px;">${c.zone} · ${c.client_type}</span><br/>
+        <div style="margin:6px 0;font-weight:700;color:${color};">
+          Saldo: Bs ${c.balance.toFixed(2)}
+        </div>
+        <div style="display:flex;gap:10px;font-size:12px;">
+          <a href="tel:+591${c.phone}">Llamar</a>
+          <a href="https://wa.me/591${c.phone}" target="_blank">WhatsApp</a>
+          <a href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}" target="_blank">Ruta</a>
+        </div>
+      </div>
+    `);
+  });
+
+  if (bounds.length > 1) {
+    map.fitBounds(bounds, { padding: [32, 32] });
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,32 @@
+<div class="price-window">
+  <div class="d-flex justify-content-between small mb-1">
+    <span>DEBE · 1131 Inventario Materia Prima</span>
+    <strong class="tabular text-warning">Bs {{ taxes.subtotal_inventory|floatformat:2 }}</strong>
+  </div>
+  {% if taxes.tax_iva > 0 %}
+    <div class="d-flex justify-content-between small mb-1">
+      <span>DEBE · 1125 Crédito Fiscal IVA (13%)</span>
+      <strong class="tabular text-warning">Bs {{ taxes.tax_iva|floatformat:2 }}</strong>
+    </div>
+  {% endif %}
+  {% if taxes.tax_iue > 0 %}
+    <div class="d-flex justify-content-between small mb-1" style="color: #e6c9bf;">
+      <span>HABER · 2123 Retención IUE (8%)</span>
+      <strong class="tabular">Bs {{ taxes.tax_iue|floatformat:2 }}</strong>
+    </div>
+  {% endif %}
+  {% if taxes.tax_it > 0 %}
+    <div class="d-flex justify-content-between small mb-1" style="color: #e6c9bf;">
+      <span>HABER · 2124 Retención IT (3%)</span>
+      <strong class="tabular">Bs {{ taxes.tax_it|floatformat:2 }}</strong>
+    </div>
+  {% endif %}
+  <div class="d-flex justify-content-between small mb-2" style="color: #e6c9bf;">
+    <span>HABER · Caja / Banco / Proveedores</span>
+    <strong class="tabular">Bs {{ taxes.payable|floatformat:2 }}</strong>
+  </div>
+  <div class="d-flex justify-content-between border-top pt-2 small" style="border-color: rgba(255,255,255,0.18) !important; color: var(--tf-amber);">
+    <span class="fw-bold">SUMAS IGUALES (DEBE = HABER)</span>
+    <strong class="tabular">Bs {{ amount|floatformat:2 }}</strong>
+  </div>
+</div>

@@ -1,0 +1,90 @@
+<div class="modal-header">
+  <div>
+    <h5 class="modal-title tf-narrow text-uppercase">Kardex · {{ rm.code }} — {{ rm.name }}</h5>
+    <div class="small text-muted">
+      Existencia: <strong class="tabular text-dark">{{ rm.stock|floatformat:2 }} {{ rm.unit }}</strong> ·
+      CPP: <strong class="tabular text-dark">Bs {{ rm.avg_cost|floatformat:2 }}</strong>
+    </div>
+  </div>
+  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+</div>
+<div class="modal-body" style="max-height: 72vh; overflow-y: auto;">
+  {% if lots %}
+    <div class="mb-3">
+      <div class="small fw-bold text-uppercase text-muted mb-1">Lotes Activos (FEFO)</div>
+      <div class="d-flex flex-wrap gap-1">
+        {% for lot in lots %}
+          <span class="badge bg-secondary-lt">
+            {{ lot.lot_code }}: {{ lot.remaining_qty|floatformat:2 }} {{ rm.unit }}
+            {% if lot.expiry_date %}· Vence {{ lot.expiry_date|date:"d/m/Y" }}{% endif %}
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  {% if can_edit %}
+    <form method="post" action="{% url 'inventory:raw_material_adjust' rm.pk %}" class="card card-body mb-3 py-2">
+      {% csrf_token %}
+      <div class="small fw-bold text-uppercase text-muted mb-2">Ajuste manual de stock</div>
+      <div class="row g-2">
+        <div class="col-6 col-sm-3">
+          <select name="adj_type" class="form-select form-select-sm">
+            <option value="ajuste_entrada">Entrada (+)</option>
+            <option value="ajuste_salida">Salida (−)</option>
+          </select>
+        </div>
+        <div class="col-6 col-sm-3">
+          <input type="number" step="0.01" min="0.01" name="quantity" class="form-control form-control-sm tabular" required placeholder="Cantidad ({{ rm.unit }})" />
+        </div>
+        <div class="col-6 col-sm-3">
+          <input type="number" step="0.01" min="0" name="unit_cost" value="{{ rm.avg_cost|floatformat:2 }}" class="form-control form-control-sm tabular" placeholder="Costo U." />
+        </div>
+        <div class="col-6 col-sm-3">
+          <button type="submit" class="btn btn-sm btn-primary w-100">Aplicar</button>
+        </div>
+        <div class="col-12">
+          <input type="text" name="notes" class="form-control form-control-sm" required placeholder="Motivo del ajuste (ej. inventario físico, merma de almacén)…" />
+        </div>
+      </div>
+    </form>
+  {% endif %}
+
+  <div class="table-responsive">
+    <table class="table table-sm table-vcenter">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Tipo</th>
+          <th>Ref.</th>
+          <th class="text-end">Cant.</th>
+          <th class="text-end">Costo U.</th>
+          <th class="text-end">Total</th>
+          <th class="text-end">Saldo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in movements %}
+          <tr>
+            <td class="small tabular text-nowrap">{{ m.created_at|date:"d/m H:i" }}</td>
+            <td><span class="badge bg-secondary-lt">{{ m.get_movement_type_display }}</span></td>
+            <td class="small">
+              <div class="fw-medium">{{ m.reference_code|default:"—" }}</div>
+              <div class="text-muted" style="font-size: 0.72rem;">{{ m.notes }}</div>
+            </td>
+            <td class="text-end tabular fw-semibold {% if m.quantity < 0 %}text-danger{% else %}text-success{% endif %}">
+              {% if m.quantity > 0 %}+{% endif %}{{ m.quantity|floatformat:2 }}
+            </td>
+            <td class="text-end tabular">Bs {{ m.unit_cost|floatformat:2 }}</td>
+            <td class="text-end tabular">Bs {{ m.total_cost|floatformat:2 }}</td>
+            <td class="text-end tabular fw-bold">{{ m.stock_after|floatformat:2 }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="text-center text-muted py-3">Sin movimientos en el Kardex.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

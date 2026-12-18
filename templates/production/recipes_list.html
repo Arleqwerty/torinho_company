@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% block title %}Recetas y Fórmulas{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center">
+    <div class="col">
+      <h1 class="page-title mb-1">Recetas y Fórmulas de Producción</h1>
+      <div class="text-muted small">
+        Fórmulas versionadas (lotes base 60 kg) · Modificaciones y sustituciones controladas exclusivamente por la matriz de <strong>Contabilidad</strong>.
+      </div>
+    </div>
+    <div class="col-auto d-flex gap-2">
+      <a href="{% url 'production:recipe_requests_list' %}" class="btn btn-secondary">
+        <i class="ti ti-shield-lock me-1"></i>Solicitudes de Cambio
+        {% if pending_requests > 0 %}
+          <span class="badge bg-danger text-white ms-1">{{ pending_requests }}</span>
+        {% endif %}
+      </a>
+      {% if can_create_recipe %}
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-new-recipe">
+          <i class="ti ti-plus me-1"></i>Nueva receta (Contabilidad)
+        </button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if not can_approve_recipe %}
+  <div class="alert alert-info py-2 small mb-3">
+    <i class="ti ti-lock me-1"></i>
+    Las recetas están bloqueadas para edición libre. Si necesitas sustituir un corte de carne o ajustar un insumo, usa <strong>Solicitar cambio</strong> para que Contabilidad lo autorice.
+  </div>
+{% endif %}
+
+<div class="row row-cards">
+  {% for recipe in recipes %}
+    <div class="col-12 col-lg-6">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="tf-narrow fw-bold fs-4">{{ recipe.name }}</span>
+              <span class="badge badge-deli">v{{ recipe.version }}</span>
+            </div>
+            <div class="small text-muted">
+              Producto: <strong>{{ recipe.product.code }} · {{ recipe.product.name }}</strong> ·
+              Lote base: <strong class="tabular">{{ recipe.base_yield_kg|floatformat:1 }} {{ recipe.product.unit_label }}</strong>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-danger"
+            data-bs-toggle="modal"
+            data-bs-target="#modal-req-{{ recipe.pk }}"
+          >
+            <i class="ti ti-replace me-1"></i>Solicitar cambio
+          </button>
+        </div>
+
+        <div class="card-body">
+          <!-- Simulador HTMX de disponibilidad -->
+          <form
+            class="d-flex align-items-center gap-2 mb-3 p-2 rounded"
+            style="background: var(--tf-paper);"
+            hx-get="{% url 'production:recipe_simulate' recipe.pk %}"
+            hx-target="#sim-box-{{ recipe.pk }}"
+            hx-trigger="load, submit, change"
+          >
+            <span class="small fw-bold text-uppercase text-muted text-nowrap">Simular lote:</span>
+            <input
+              type="number"
+              step="1"
+              min="1"
+              name="target_yield"
+              value="{{ recipe.base_yield_kg|floatformat:0 }}"
+              class="form-control form-control-sm tabular"
+              style="max-width: 90px;"
+            />
+            <span class="small text-muted">{{ recipe.product.unit_label }}</span>
+            <button type="submit" class="btn btn-sm btn-secondary ms-auto">Verificar stock</button>
+          </form>
+
+          <div id="sim-box-{{ recipe.pk }}">
+            <div class="text-muted small">Verificando disponibilidad…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal solicitar cambio / sustitución de receta -->
+      <div class="modal modal-blur fade" id="modal-req-{{ recipe.pk }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-fullscreen-sm-down modal-dialog-centered">
+          <form
+            method="post"
+            action="{% url 'production:recipe_request_change' recipe.pk %}"
+            class="modal-content"
+            x-data="{
+              rows: [
+                {% for it in recipe.items.all %}
+                  { rm: '{{ it.raw_material_id }}', qty: '{{ it.quantity|floatformat:2 }}', unit: '{{ it.unit }}' },
+                {% endfor %}
+              ]
+            }"
+          >
+            {% csrf_token %}
+            <div class="modal-header">
+              <div>
+                <h5 class="modal-title tf-narrow text-uppercase">Solicitar Cambio / Sustitución · {{ recipe.name }}</h5>
+                <div class="small text-muted">Será enviado a Contabilidad para autorización con registro de auditoría.</div>
+              </div>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+              <div class="row g-2 mb-3">
+                <div class="col-12 col-sm-5">
+                  <label class="form-label small fw-bold">Tipo de solicitud</label>
+                  <select name="change_type" class="form-select form-select-sm">
+                    <option value="excepcion_lote">Sustitución excepcional para 1 lote</option>
+                    <option value="permanente">Cambio permanente (nueva versión)</option>
+                  </select>
+                </div>
+                <div class="col-12 col-sm-7">
+                  <label class="form-label small fw-bold">Motivo obligatorio</label>
+                  <input type="text" name="reason" class="form-control form-control-sm" required placeholder="Ej. Falta recorte 80/20, se sustituye por paleta de cerdo" />
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small fw-bold text-uppercase text-muted">Ingredientes propuestos (para {{ recipe.base_yield_kg|floatformat:0 }} {{ recipe.product.unit_label }})</span>
+                <button type="button" class="btn btn-sm btn-secondary" @click="rows.push({ rm: '', qty: '', unit: 'kg' })">
+                  <i class="ti ti-plus me-1"></i>Añadir
+                </button>
+              </div>
+              <template x-for="(row, idx) in rows" :key="idx">
+                <div class="row g-2 mb-2 align-items-center">
+                  <div class="col-12 col-sm-6">
+                    <select name="raw_material_id[]" class="form-select form-select-sm" x-model="row.rm" required>
+                      <option value="">Selecciona MP / insumo…</option>
+                      {% for m in materials %}
+                        <option value="{{ m.pk }}">{{ m.code }} · {{ m.name }} (Stock: {{ m.stock|floatformat:1 }} {{ m.unit }})</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-5 col-sm-3">
+                    <input type="number" step="0.01" min="0.01" name="quantity[]" class="form-control form-control-sm tabular" x-model="row.qty" required />
+                  </div>
+                  <div class="col-5 col-sm-2">
+                    <select name="unit[]" class="form-select form-select-sm" x-model="row.unit">
+                      <option value="kg">kg</option>
+                      <option value="g">g</option>
+                      <option value="l">l</option>
+                      <option value="ml">ml</option>
+                      <option value="unidad">unidad</option>
+                    </select>
+                  </div>
+                  <div class="col-2 col-sm-1 text-end">
+                    <button type="button" class="btn btn-sm btn-ghost-danger" x-show="rows.length > 1" @click="rows.splice(idx, 1)">
+                      <i class="ti ti-trash"></i>
+                    </button>
+                  </div>
+                </div>
+              </template>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+              <button type="submit" class="btn btn-primary">Enviar a Contabilidad</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="card card-body text-center text-muted py-5">No hay recetas registradas aún.</div>
+    </div>
+  {% endfor %}
+</div>
+
+{% if can_create_recipe %}
+<!-- Modal crear nueva receta (solo Contabilidad/Admin) -->
+<div class="modal modal-blur fade" id="modal-new-recipe" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-fullscreen-sm-down modal-dialog-centered">
+    <form
+      method="post"
+      action="{% url 'production:recipe_create' %}"
+      class="modal-content"
+      x-data="{ rows: [{ rm: '', qty: '', unit: 'kg' }] }"
+    >
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title tf-narrow text-uppercase">Nueva Receta Oficial (Matriz Contabilidad)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+        <div class="row g-2 mb-3">
+          <div class="col-12 col-sm-5">
+            <label class="form-label small fw-bold">Producto Terminado</label>
+            <select name="product_id" class="form-select form-select-sm" required>
+              {% for p in products %}
+                <option value="{{ p.pk }}">{{ p.code }} · {{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-8 col-sm-4">
+            <label class="form-label small fw-bold">Nombre fórmula</label>
+            <input type="text" name="name" class="form-control form-control-sm" required placeholder="Ej. Fórmula Estándar 60 kg" />
+          </div>
+          <div class="col-4 col-sm-3">
+            <label class="form-label small fw-bold">Lote base</label>
+            <input type="number" step="0.5" min="1" name="base_yield_kg" value="60" class="form-control form-control-sm tabular" required />
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-bold text-uppercase text-muted">Ingredientes (carnes + aditivos)</span>
+          <button type="button" class="btn btn-sm btn-secondary" @click="rows.push({ rm: '', qty: '', unit: 'kg' })">
+            <i class="ti ti-plus me-1"></i>Añadir ingrediente
+          </button>
+        </div>
+
+        <template x-for="(row, idx) in rows" :key="idx">
+          <div class="row g-2 mb-2 align-items-center">
+            <div class="col-12 col-sm-6">
+              <select name="raw_material_id[]" class="form-select form-select-sm" x-model="row.rm" required>
+                <option value="">Selecciona MP / insumo…</option>
+                {% for m in materials %}
+                  <option value="{{ m.pk }}">{{ m.code }} · {{ m.name }} ({{ m.unit }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-5 col-sm-3">
+              <input type="number" step="0.01" min="0.01" name="quantity[]" class="form-control form-control-sm tabular" placeholder="Cant." x-model="row.qty" required />
+            </div>
+            <div class="col-5 col-sm-2">
+              <select name="unit[]" class="form-select form-select-sm" x-model="row.unit">
+                <option value="kg">kg</option>
+                <option value="g">g</option>
+                <option value="l">l</option>
+                <option value="ml">ml</option>
+                <option value="unidad">unidad</option>
+              </select>
+            </div>
+            <div class="col-2 col-sm-1 text-end">
+              <button type="button" class="btn btn-sm btn-ghost-danger" x-show="rows.length > 1" @click="rows.splice(idx, 1)">
+                <i class="ti ti-trash"></i>
+              </button>
+            </div>
+          </div>
+        </template>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar receta</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,65 @@
+<header class="navbar navbar-expand-md d-print-none tf-topbar">
+  <div class="container-fluid px-3 px-lg-4">
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge badge-cured text-uppercase">PostgreSQL + HTMX</span>
+      <span class="text-muted small d-none d-sm-inline">Sistema Industrial y Contable · La Paz</span>
+    </div>
+
+    <div class="navbar-nav flex-row order-md-last align-items-center gap-2">
+      <!-- Alertas asíncronas HTMX -->
+      <div class="nav-item dropdown">
+        <a
+          href="#"
+          class="nav-link px-2 position-relative"
+          data-bs-toggle="dropdown"
+          aria-label="Alertas del sistema"
+          hx-get="{% url 'core:alerts_list' %}"
+          hx-target="#alerts-dropdown-body"
+          hx-trigger="click"
+        >
+          <i class="ti ti-bell fs-2"></i>
+          <span
+            id="alerts-badge"
+            hx-get="{% url 'core:alerts_badge' %}"
+            hx-trigger="load, every 20s, alertsUpdated from:body"
+            hx-swap="innerHTML"
+          ></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-end dropdown-menu-card" style="min-width: 340px;">
+          <div class="card">
+            <div class="card-header py-2">
+              <h3 class="card-title mb-0 text-uppercase">Centro de Alertas (Asíncrono)</h3>
+            </div>
+            <div id="alerts-dropdown-body" class="list-group list-group-flush list-group-hoverable">
+              <div class="list-group-item text-muted small text-center py-3">Cargando alertas…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Usuario activo -->
+      <div class="nav-item dropdown">
+        <a href="#" class="nav-link d-flex lh-1 text-reset p-0" data-bs-toggle="dropdown">
+          <span class="avatar avatar-sm bg-dark text-warning fw-bold">{{ request.user.initials }}</span>
+          <div class="d-none d-xl-block ps-2">
+            <div class="fw-semibold">{{ request.user.full_name }}</div>
+            <div class="mt-1 small text-secondary">{{ role_label }}</div>
+          </div>
+        </a>
+        <div class="dropdown-menu dropdown-menu-end">
+          <div class="dropdown-header">
+            <div class="fw-bold">{{ request.user.full_name }}</div>
+            <div class="small text-muted">{{ request.user.email }}</div>
+          </div>
+          <div class="dropdown-divider"></div>
+          <form method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="dropdown-item text-danger">
+              <i class="ti ti-logout me-2"></i>Cerrar sesión
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>

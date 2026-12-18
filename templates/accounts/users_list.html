@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Usuarios y Permisos{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center">
+    <div class="col">
+      <h1 class="page-title mb-1">Usuarios y Matriz de Permisos</h1>
+      <div class="text-muted small">
+        Acceso por correo electrónico y contraseña · Permisos editables por rol en vivo (HTMX).
+      </div>
+    </div>
+    {% if can_edit %}
+      <div class="col-auto">
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-new-user">
+          <i class="ti ti-user-plus me-1"></i>Nuevo usuario
+        </button>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row row-cards">
+  <!-- Lista de Usuarios -->
+  <div class="col-12 col-lg-5">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Equipo TORINHO ({{ users|length }})</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead>
+            <tr>
+              <th>Usuario</th>
+              <th>Rol</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ u.full_name }}</div>
+                  <div class="text-muted small">{{ u.email }}</div>
+                </td>
+                <td><span class="badge bg-secondary-lt">{{ u.get_role_display }}</span></td>
+                <td>
+                  {% if u.is_active %}
+                    <span class="badge badge-deli">Activo</span>
+                  {% else %}
+                    <span class="badge badge-cured">Inactivo</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Matriz de Permisos Editable con HTMX -->
+  <div class="col-12 col-lg-7">
+    <div class="card">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 class="card-title text-uppercase mb-0">Matriz de Permisos por Rol</h3>
+        <form method="get" class="d-flex align-items-center gap-2">
+          <select name="role" class="form-select form-select-sm" onchange="this.form.submit()">
+            {% for val, label in roles %}
+              <option value="{{ val }}" {% if val == selected_role %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead>
+            <tr>
+              <th>Módulo</th>
+              <th class="text-center">Ver</th>
+              <th class="text-center">Crear</th>
+              <th class="text-center">Editar</th>
+              <th class="text-center">Aprobar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for perm in permissions %}
+              {% include "accounts/_perm_row.html" %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if can_edit %}
+<!-- Modal crear usuario -->
+<div class="modal modal-blur fade" id="modal-new-user" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'accounts:user_create' %}" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title tf-narrow text-uppercase">Nuevo Usuario (Acceso por Correo)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Nombre completo</label>
+          <input type="text" name="full_name" class="form-control" required placeholder="Ej. Ana Mamani" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Correo electrónico</label>
+          <input type="email" name="email" class="form-control" required placeholder="ana@torinho.bo" />
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label">Rol</label>
+            <select name="role" class="form-select">
+              {% for val, label in roles %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label">Teléfono</label>
+            <input type="text" name="phone" class="form-control" placeholder="71234567" />
+          </div>
+        </div>
+        <div class="mb-0">
+          <label class="form-label">Contraseña inicial</label>
+          <input type="password" name="password" class="form-control" required minlength="6" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Crear usuario</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

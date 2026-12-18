@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+{% block title %}Pedidos y Consolidado{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center">
+    <div class="col">
+      <h1 class="page-title mb-1">Pedidos y Consolidado Diario</h1>
+      <div class="text-muted small">
+        Carga de pedidos por fecha de despacho · Diferenciación entre venta cobrable y salidas especiales (promoción, bonificación, cambio, merma).
+      </div>
+    </div>
+    <div class="col-auto d-flex gap-2">
+      {% if can_dispatch %}
+        <a href="{% url 'sales:dispatch_board' %}" class="btn btn-secondary">
+          <i class="ti ti-truck-delivery me-1"></i>Cola de Despacho
+        </a>
+      {% endif %}
+      {% if can_create %}
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-new-order">
+          <i class="ti ti-plus me-1"></i>Nuevo pedido
+        </button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="price-window">
+      <span class="pw-label">Total Cobrable (Vista)</span>
+      <span class="pw-value">Bs {{ total_billable_bs|floatformat:2 }}</span>
+      <span class="pw-sub">{{ orders|length }} pedidos listados</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Total Salida (kg equiv.)</span>
+      <span class="pw-value">{{ total_kg|floatformat:1 }} kg</span>
+      <span class="pw-sub">Cobrable + No cobrable</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Kilos Cobrables</span>
+      <span class="pw-value">{{ total_billable_kg|floatformat:1 }} kg</span>
+      <span class="pw-sub">Generan ingreso</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Salidas No Cobrables</span>
+      <span class="pw-value">{{ total_non_billable_kg|floatformat:1 }} kg</span>
+      <span class="pw-sub">Promos, bonif., cambios, mermas</span>
+    </div>
+  </div>
+</div>
+
+<!-- Filtros -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <form method="get" class="row g-2 align-items-center">
+      <div class="col-12 col-md-4">
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Buscar por código, nota NV o cliente…" />
+      </div>
+      <div class="col-6 col-md-3">
+        <input type="date" name="dispatch_date" value="{{ dispatch_str }}" class="form-control form-control-sm" title="Fecha de despacho" />
+      </div>
+      <div class="col-6 col-md-3">
+        <select name="status" class="form-select form-select-sm">
+          <option value="">Todos los estados</option>
+          {% for val, label in status_choices %}
+            <option value="{{ val }}" {% if val == status %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-sm btn-primary flex-fill">Filtrar</button>
+        <a href="{% url 'sales:orders_list' %}" class="btn btn-sm btn-ghost-secondary">×</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row row-cards">
+  <!-- Tabla de pedidos -->
+  <div class="col-12 col-lg-8">
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead>
+            <tr>
+              <th>Pedido / Nota</th>
+              <th>Despacho</th>
+              <th>Cliente y Líneas</th>
+              <th>Pago</th>
+              <th class="text-end">Cobrable</th>
+              <th>Estado</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for o in orders %}
+              <tr>
+                <td class="text-nowrap">
+                  <div class="tf-narrow fw-bold">{{ o.code }}</div>
+                  {% if o.sales_note_number %}
+                    <span class="badge badge-deli">{{ o.sales_note_number }}</span>
+                  {% endif %}
+                </td>
+                <td class="tabular small text-nowrap">{{ o.dispatch_date|date:"d/m/Y" }}</td>
+                <td>
+                  <div class="fw-medium">{{ o.client.name }}</div>
+                  <div class="text-muted small">
+                    {% for it in o.items.all %}
+                      {{ it.product_name }} ({{ it.quantity|floatformat:1 }}{% if it.line_type != 'venta' %} <strong class="text-danger">[{{ it.line_type }}]</strong>{% endif %}){% if not forloop.last %} · {% endif %}
+                    {% endfor %}
+                  </div>
+                </td>
+                <td class="small">{{ o.get_payment_method_display }}</td>
+                <td class="text-end tabular fw-bold">
+                  Bs {{ o.billable_total|floatformat:2 }}
+                  {% if o.balance > 0 %}
+                    <div class="text-danger" style="font-size: 0.7rem;">Saldo Bs {{ o.balance|floatformat:2 }}</div>
+                  {% endif %}
+                </td>
+                <td>
+                  <span class="badge {% if o.status == 'entregado' %}badge-deli{% elif o.status == 'cancelado' %}badge-cured{% else %}bg-warning-lt{% endif %}">
+                    {{ o.get_status_display }}
+                  </span>
+                </td>
+                <td class="text-end text-nowrap">
+                  <a href="{% url 'sales:sales_note_print' o.pk %}" target="_blank" class="btn btn-sm btn-secondary" title="Imprimir ticket 58mm">
+                    <i class="ti ti-printer"></i>
+                  </a>
+                  {% if can_dispatch and not o.sales_note_number and o.status != 'cancelado' %}
+                    <form method="post" action="{% url 'sales:order_dispatch' o.pk %}" class="d-inline">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="sales:orders_list" />
+                      <button type="submit" class="btn btn-sm btn-primary" title="Emitir Nota de Venta y Despachar">
+                        <i class="ti ti-truck-delivery"></i>
+                      </button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="7" class="text-center text-muted py-4">No hay pedidos para este filtro.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Consolidado de salida por producto -->
+  <div class="col-12 col-lg-4">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Consolidado por Producto</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-vcenter card-table">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th class="text-end">Venta</th>
+              <th class="text-end">No cobr.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in consolidated_rows %}
+              <tr>
+                <td class="small fw-medium">{{ r.name }}</td>
+                <td class="text-end tabular small fw-semibold">{{ r.billable_qty|floatformat:1 }}</td>
+                <td class="text-end tabular small {% if r.non_billable_qty > 0 %}text-danger fw-bold{% else %}text-muted{% endif %}">
+                  {{ r.non_billable_qty|floatformat:1 }}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="3" class="text-center text-muted py-3">Sin datos para consolidar.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if can_create %}
+<!-- Modal Nuevo Pedido -->
+<div class="modal modal-blur fade" id="modal-new-order" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-fullscreen-sm-down modal-dialog-centered">
+    <form
+      method="post"
+      action="{% url 'sales:order_create' %}"
+      class="modal-content"
+      x-data="{ rows: [{ prod: '', qty: '1', type: 'venta' }] }"
+    >
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title tf-narrow text-uppercase">Nuevo Pedido / Salida de Producto</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
+        <div class="row g-2 mb-3">
+          <div class="col-12 col-sm-5">
+            <label class="form-label small fw-bold">Cliente</label>
+            <select name="client_id" class="form-select form-select-sm" required>
+              {% for c in clients %}
+                <option value="{{ c.pk }}">{{ c.name }} ({{ c.zone|default:"La Paz" }}){% if c.price_tier == 'mayorista' %} [MAYORISTA]{% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-sm-3">
+            <label class="form-label small fw-bold">Fecha despacho</label>
+            <input type="date" name="dispatch_date" value="{{ today }}" class="form-control form-control-sm" required />
+          </div>
+          <div class="col-6 col-sm-4">
+            <label class="form-label small fw-bold">Forma de pago</label>
+            <select name="payment_method" class="form-select form-select-sm">
+              {% for val, label in payment_choices %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-bold text-uppercase text-muted">Productos (Venta cobrable o Promoción/Bonificación/Cambio/Merma)</span>
+          <button type="button" class="btn btn-sm btn-secondary" @click="rows.push({ prod: '', qty: '1', type: 'venta' })">
+            <i class="ti ti-plus me-1"></i>Añadir línea
+          </button>
+        </div>
+
+        <template x-for="(row, idx) in rows" :key="idx">
+          <div class="row g-2 mb-2 align-items-center">
+            <div class="col-12 col-sm-5">
+              <select name="product_id[]" class="form-select form-select-sm" x-model="row.prod" required>
+                <option value="">Selecciona producto terminado…</option>
+                {% for p in products %}
+                  <option value="{{ p.pk }}">{{ p.code }} · {{ p.name }} (Disp: {{ p.available_stock|floatformat:1 }} {{ p.unit_label }} · Bs {{ p.price|floatformat:2 }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-4 col-sm-2">
+              <input type="number" step="0.1" min="0.1" name="quantity[]" class="form-control form-control-sm tabular" x-model="row.qty" required />
+            </div>
+            <div class="col-6 col-sm-4">
+              <select name="line_type[]" class="form-select form-select-sm" x-model="row.type">
+                {% for val, label in line_type_choices %}
+                  <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-2 col-sm-1 text-end">
+              <button type="button" class="btn btn-sm btn-ghost-danger" x-show="rows.length > 1" @click="rows.splice(idx, 1)">
+                <i class="ti ti-trash"></i>
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <div class="mt-3">
+          <label class="form-label small fw-bold">Observaciones</label>
+          <input type="text" name="comments" class="form-control form-control-sm" placeholder="Ej. Entregar antes de las 10:00" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar pedido y reservar stock</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

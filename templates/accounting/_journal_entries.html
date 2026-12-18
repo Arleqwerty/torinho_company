@@ -1,0 +1,82 @@
+{% for entry in entries %}
+  <div class="card mb-3 {% if entry.status == 'anulado' %}opacity-50{% endif %}">
+    <div class="card-header py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <span class="tf-narrow fw-bold fs-4 me-2">{{ entry.entry_number }}</span>
+        <span class="text-muted small tabular me-2">{{ entry.entry_date|date:"d/m/Y" }}</span>
+        <span class="badge bg-secondary-lt me-1">{{ entry.get_source_type_display }}</span>
+        {% if entry.source_code %}
+          <span class="small fw-semibold text-muted me-2">Ref. {{ entry.source_code }}</span>
+        {% endif %}
+        {% if entry.status == "validado" %}
+          <span class="badge badge-deli">Validado</span>
+        {% elif entry.status == "borrador" %}
+          <span class="badge bg-warning-lt">Pendiente validar</span>
+        {% else %}
+          <span class="badge badge-cured">Anulado</span>
+        {% endif %}
+        <div class="small fw-medium mt-1">{{ entry.description }}</div>
+      </div>
+
+      {% if can_approve and entry.status != "anulado" %}
+        <div class="d-flex gap-1">
+          {% if entry.status == "borrador" %}
+            <form method="post" action="{% url 'accounting:journal_validate' entry.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-primary">
+                <i class="ti ti-check me-1"></i>Validar
+              </button>
+            </form>
+          {% endif %}
+          {% if entry.source_type != "reversion" %}
+            <form method="post" action="{% url 'accounting:journal_reverse' entry.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger">
+                <i class="ti ti-rotate-2 me-1"></i>Revertir
+              </button>
+            </form>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-sm table-vcenter card-table mb-0">
+        <thead>
+          <tr>
+            <th>Cuenta</th>
+            <th>Detalle</th>
+            <th class="text-end">Debe (Bs)</th>
+            <th class="text-end">Haber (Bs)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in entry.lines.all %}
+            <tr>
+              <td>
+                <span class="tf-narrow fw-bold text-muted me-1">{{ line.account_code }}</span>
+                <span class="fw-medium">{{ line.account_name }}</span>
+              </td>
+              <td class="text-muted small">{{ line.memo|default:"—" }}</td>
+              <td class="text-end tabular fw-semibold">
+                {% if line.debit > 0 %}{{ line.debit|floatformat:2 }}{% endif %}
+              </td>
+              <td class="text-end tabular fw-semibold">
+                {% if line.credit > 0 %}{{ line.credit|floatformat:2 }}{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          <tr style="background: var(--tf-paper-deep);">
+            <td colspan="2" class="text-end small fw-bold text-uppercase">Sumas Iguales</td>
+            <td class="text-end tabular fw-bold">Bs {{ entry.total_debit|floatformat:2 }}</td>
+            <td class="text-end tabular fw-bold">Bs {{ entry.total_credit|floatformat:2 }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% empty %}
+  <div class="card card-body text-center text-muted py-5">
+    No hay asientos contables para este filtro.
+  </div>
+{% endfor %}

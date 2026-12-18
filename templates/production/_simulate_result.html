@@ -1,0 +1,47 @@
+{% if error %}
+  <div class="alert alert-danger py-2 small mb-0">{{ error }}</div>
+{% else %}
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <div>
+      {% if sim.can_produce %}
+        <span class="badge badge-deli">STOCK SUFICIENTE PARA PRODUCIR</span>
+      {% else %}
+        <span class="badge badge-cured">FALTAN INSUMOS (ROJO)</span>
+      {% endif %}
+    </div>
+    <div class="small tabular">
+      Costo est.: <strong>Bs {{ sim.total_estimated_cost|floatformat:2 }}</strong>
+      <span class="text-muted">(Bs {{ sim.unit_estimated_cost|floatformat:2 }}/{{ sim.recipe.product.unit_label }})</span>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead>
+        <tr>
+          <th>Insumo</th>
+          <th class="text-end">Necesario</th>
+          <th class="text-end">Disponible</th>
+          <th class="text-end">Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in sim.rows %}
+          <tr {% if not r.ok %}style="background: rgba(240, 216, 212, 0.45);"{% endif %}>
+            <td class="small">
+              <strong class="tf-narrow">{{ r.raw_material.code }}</strong> {{ r.raw_material.name }}
+            </td>
+            <td class="text-end tabular small">{{ r.needed_qty|floatformat:2 }} {{ r.unit }}</td>
+            <td class="text-end tabular small">{{ r.available_qty|floatformat:2 }} {{ r.unit }}</td>
+            <td class="text-end small">
+              {% if r.ok %}
+                <span class="badge badge-deli">OK</span>
+              {% else %}
+                <span class="badge badge-cured">Falta {{ r.deficit_qty|floatformat:2 }}</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}

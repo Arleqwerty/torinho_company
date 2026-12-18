@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Producto Terminado{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center">
+    <div class="col">
+      <h1 class="page-title mb-1">Inventario de Producto Terminado</h1>
+      <div class="text-muted small">
+        8 grupos de productos y presentaciones · Stock físico vs. reservado, costo real CPP, margen y Kardex FEFO.
+      </div>
+    </div>
+    <div class="col-auto d-flex gap-2">
+      <a href="{% url 'production:orders_list' %}" class="btn btn-secondary">
+        <i class="ti ti-building-factory-2 me-1"></i>Ir a Producción
+      </a>
+      {% if can_create %}
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-new-pt">
+          <i class="ti ti-plus me-1"></i>Nuevo producto
+        </button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="price-window">
+      <span class="pw-label">Valor Inventario PT (1132)</span>
+      <span class="pw-value">Bs {{ total_value|floatformat:2 }}</span>
+      <span class="pw-sub">Costo real promedio (CPP)</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window {% if not low_items %}light{% endif %}">
+      <span class="pw-label">Stock Bajo PT</span>
+      <span class="pw-value">{{ low_items|length }}</span>
+      <span class="pw-sub">Presentaciones por producir</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Tipos de Producto</span>
+      <span class="pw-value">{{ groups_count }}</span>
+      <span class="pw-sub">Familias activas</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Presentaciones</span>
+      <span class="pw-value">{{ total_items }}</span>
+      <span class="pw-sub">Peso (kg) y empaquetados</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header py-2">
+    <form
+      class="row g-2 w-100 align-items-center"
+      hx-get="{% url 'inventory:finished_products_list' %}"
+      hx-target="#pt-table-box"
+      hx-trigger="change, keyup delay:250ms from:input"
+    >
+      <div class="col-12 col-md-5">
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Buscar por código, nombre o presentación…" />
+      </div>
+      <div class="col-6 col-md-3">
+        <select name="group" class="form-select form-select-sm">
+          <option value="">Los 8 tipos de producto</option>
+          {% for val, label in group_choices %}
+            <option value="{{ val }}" {% if val == group %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" name="low" value="1" {% if low_only %}checked{% endif %} />
+          <span class="form-check-label small fw-semibold text-danger">Solo stock bajo</span>
+        </label>
+      </div>
+      <div class="col-12 col-md-1 text-end">
+        <a href="{% url 'inventory:finished_products_list' %}" class="btn btn-sm btn-ghost-secondary w-100">Limpiar</a>
+      </div>
+    </form>
+  </div>
+  <div id="pt-table-box">
+    {% include "inventory/_finished_products_table.html" %}
+  </div>
+</div>
+
+<div class="modal modal-blur fade" id="modal-pt-kardex" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div id="pt-kardex-content" class="modal-content">
+      <div class="modal-body text-center text-muted py-5">Cargando Kardex PT…</div>
+    </div>
+  </div>
+</div>
+
+{% if can_create %}
+<div class="modal modal-blur fade" id="modal-new-pt" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'inventory:finished_product_create' %}" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title tf-narrow text-uppercase">Nuevo Producto Terminado</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2 mb-3">
+          <div class="col-4">
+            <label class="form-label">Código</label>
+            <input type="text" name="code" class="form-control" required placeholder="EMB-019" />
+          </div>
+          <div class="col-8">
+            <label class="form-label">Tipo / Familia</label>
+            <select name="product_group" class="form-select">
+              {% for val, label in group_choices %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Nombre del producto</label>
+          <input type="text" name="name" class="form-control" required placeholder="Ej. Salchicha vienesa paq. 1 kg" />
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label">Presentación</label>
+            <input type="text" name="presentation" class="form-control" value="Granel kg" required />
+          </div>
+          <div class="col-6">
+            <label class="form-label">Venta por</label>
+            <select name="sale_type" class="form-select">
+              <option value="peso">Peso (kg)</option>
+              <option value="unidad">Unidad / Paquete</option>
+            </select>
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-4">
+            <label class="form-label">Precio (Bs)</label>
+            <input type="number" step="0.01" min="0.01" name="price" class="form-control tabular" required />
+          </div>
+          <div class="col-4">
+            <label class="form-label">P. Mayorista</label>
+            <input type="number" step="0.01" min="0" name="wholesale_price" class="form-control tabular" placeholder="Opcional" />
+          </div>
+          <div class="col-4">
+            <label class="form-label">Costo CPP (Bs)</label>
+            <input type="number" step="0.01" min="0" name="unit_cost" value="0" class="form-control tabular" />
+          </div>
+        </div>
+        <div class="row g-2">
+          <div class="col-4">
+            <label class="form-label">Stock inicial</label>
+            <input type="number" step="0.01" min="0" name="stock" value="0" class="form-control tabular" />
+          </div>
+          <div class="col-4">
+            <label class="form-label">Stock mínimo</label>
+            <input type="number" step="0.01" min="0" name="min_stock" value="10" class="form-control tabular" />
+          </div>
+          <div class="col-4">
+            <label class="form-label">Vida útil (días)</label>
+            <input type="number" min="1" name="shelf_life_days" value="30" class="form-control tabular" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar producto</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

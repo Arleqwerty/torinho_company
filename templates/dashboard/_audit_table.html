@@ -1,0 +1,18 @@
+<div class="list-group list-group-flush">
+  {% for log in recent_audits %}
+    <div class="list-group-item py-2">
+      <div class="d-flex justify-content-between small">
+        <strong>{{ log.action }}</strong>
+        <span class="text-muted tabular">{{ log.created_at|date:"d/m H:i" }}</span>
+      </div>
+      <div class="text-muted small">{{ log.description }}</div>
+      {% if log.user %}
+        <div class="text-secondary" style="font-size: 0.72rem;">{{ log.user.email }}</div>
+      {% endif %}
+    </div>
+  {% empty %}
+    <div class="list-group-item text-muted small text-center py-4">
+      Sin eventos de auditoría aún.
+    </div>
+  {% endfor %}
+</div>

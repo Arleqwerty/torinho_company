@@ -1,0 +1,358 @@
+:root {
+  --tf-paper: #f3ede1;
+  --tf-paper-raised: #fbf7ee;
+  --tf-paper-deep: #e9dfce;
+  --tf-ink: #221f1a;
+  --tf-ink-soft: #6e6659;
+  --tf-line: #d8cfbe;
+  --tf-maroon: #3b1512;
+  --tf-maroon-soft: #5a2a23;
+  --tf-cured: #b23a2e;
+  --tf-cured-dark: #7e241c;
+  --tf-cured-soft: #f0d8d4;
+  --tf-deli: #2e6b50;
+  --tf-deli-soft: #dde8e0;
+  --tf-amber: #d9a441;
+  --tblr-body-bg: var(--tf-paper);
+  --tblr-body-color: var(--tf-ink);
+  --tblr-card-bg: var(--tf-paper-raised);
+  --tblr-border-color: var(--tf-line);
+  --tblr-primary: var(--tf-cured);
+  --tblr-font-sans-serif: "Archivo", system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--tf-paper) !important;
+  color: var(--tf-ink);
+  font-family: "Archivo", system-ui, sans-serif;
+  overflow-x: clip;
+  min-height: 100vh;
+}
+
+h1, h2, h3, .page-title, .card-title, .tf-narrow {
+  font-family: "Archivo Narrow", "Arial Narrow", sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.page-title {
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--tf-ink);
+  font-size: clamp(1.25rem, 1.8vw, 1.65rem);
+  line-height: 1.15;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Layout fluido sin espacios muertos */
+.page {
+  min-height: 100vh;
+  width: 100%;
+}
+
+.page-wrapper {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-body {
+  margin-top: 0.75rem !important;
+  margin-bottom: 1.25rem !important;
+  flex: 1 1 auto;
+}
+
+.page-header {
+  margin-top: 0 !important;
+  margin-bottom: 0.9rem !important;
+}
+
+.row-cards {
+  --tblr-gutter-x: 0.85rem;
+  --tblr-gutter-y: 0.85rem;
+}
+
+/* Sidebar vino Ticket de Frial sobre Tabler */
+.tf-sidebar {
+  background: var(--tf-maroon) !important;
+  border-right: 1px solid #2b0e0c !important;
+}
+
+@media (min-width: 992px) {
+  .navbar-vertical.navbar-expand-lg.tf-sidebar {
+    width: 13.75rem !important;
+  }
+  .navbar-vertical.navbar-expand-lg.tf-sidebar ~ .page-wrapper {
+    margin-left: 13.75rem !important;
+  }
+}
+
+.tf-sidebar .navbar-brand {
+  color: #f3ede1 !important;
+  font-family: "Archivo Narrow", sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.05;
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+
+.tf-sidebar .navbar-brand small {
+  display: block;
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  color: #c9a99b;
+  font-weight: 600;
+}
+
+.tf-sidebar .nav-link {
+  color: #e6d7cc !important;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  padding: 0.42rem 0.65rem;
+  margin-bottom: 2px;
+}
+
+.tf-sidebar .nav-link:hover {
+  background: rgba(255, 246, 232, 0.09);
+  color: #fff6e8 !important;
+}
+
+.tf-sidebar .nav-link.active {
+  background: var(--tf-cured) !important;
+  color: #fff6e8 !important;
+  font-weight: 600;
+}
+
+.tf-sidebar-section {
+  font-family: "Archivo Narrow", sans-serif;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #b49488;
+  padding: 0.7rem 0.65rem 0.2rem;
+}
+
+/* Topbar compacto y pegajoso */
+.tf-topbar {
+  background: var(--tf-paper-raised) !important;
+  border-bottom: 1px solid var(--tf-line) !important;
+  min-height: 3.1rem !important;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+/* Ventana oscura de balanza (.price-window) responsiva */
+.price-window {
+  background: var(--tf-ink);
+  color: #f3ede1;
+  border: 1px solid #161411;
+  border-radius: 4px;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  height: 100%;
+  min-width: 0;
+}
+
+.price-window.light {
+  background: var(--tf-paper-raised);
+  color: var(--tf-ink);
+  border: 1px solid var(--tf-line);
+}
+
+.price-window .pw-label {
+  font-family: "Archivo Narrow", sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #b9ae9b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.price-window.light .pw-label {
+  color: var(--tf-ink-soft);
+}
+
+.price-window .pw-value {
+  font-family: "Archivo Narrow", sans-serif;
+  font-size: clamp(1.2rem, 1.9vw, 1.68rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--tf-amber);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.price-window.light .pw-value {
+  color: var(--tf-ink);
+}
+
+.price-window .pw-sub {
+  font-size: 0.72rem;
+  color: #c9bfa9;
+  line-height: 1.25;
+}
+
+.price-window.light .pw-sub {
+  color: var(--tf-ink-soft);
+}
+
+/* Ticket card */
+.ticket-panel {
+  background: var(--tf-paper-raised);
+  border: 1px solid var(--tf-line);
+  border-top: 3px dashed var(--tf-maroon);
+  border-radius: 4px;
+}
+
+.dotted-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  font-size: 0.85rem;
+}
+
+.dotted-row .lead-dots {
+  flex: 1;
+  border-bottom: 1px dotted var(--tf-line);
+}
+
+/* Botones y badges */
+.btn-primary {
+  background-color: var(--tf-cured) !important;
+  border-color: var(--tf-cured) !important;
+  color: #fff6e8 !important;
+}
+
+.btn-primary:hover {
+  background-color: var(--tf-cured-dark) !important;
+  border-color: var(--tf-cured-dark) !important;
+}
+
+.badge-deli {
+  background: var(--tf-deli-soft);
+  color: var(--tf-deli);
+  font-weight: 700;
+}
+
+.badge-cured {
+  background: var(--tf-cured-soft);
+  color: var(--tf-cured-dark);
+  font-weight: 700;
+}
+
+.card {
+  background-color: var(--tf-paper-raised);
+  border-color: var(--tf-line);
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.card-header {
+  border-bottom-color: var(--tf-line);
+  background-color: rgba(233, 223, 206, 0.35);
+  padding: 0.65rem 1rem;
+}
+
+.card-body {
+  padding: 0.9rem 1rem;
+}
+
+.table thead th {
+  background-color: var(--tf-paper-deep);
+  color: var(--tf-ink-soft);
+  font-family: "Archivo Narrow", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.table td {
+  vertical-align: middle;
+}
+
+/* Barra inferior táctil en móvil (< 992px) */
+.tf-bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1030;
+  background: var(--tf-maroon);
+  border-top: 2px solid var(--tf-amber);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 0.25rem 0.2rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.tf-bottom-nav a {
+  color: #d9c5ba;
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0.32rem 0.15rem;
+  font-size: 0.66rem;
+  font-weight: 600;
+  border-radius: 4px;
+  min-height: 46px;
+}
+
+.tf-bottom-nav a i {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.tf-bottom-nav a.active {
+  background: var(--tf-cured);
+  color: #fff6e8;
+}
+
+@media (max-width: 991.98px) {
+  .page-body {
+    padding-bottom: 4.5rem !important;
+  }
+  .tf-sidebar .container-fluid {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+  .tf-topbar .dropdown-menu-card {
+    min-width: 290px !important;
+    max-width: calc(100vw - 1.5rem);
+  }
+  .card-header,
+  .card-body {
+    padding: 0.75rem;
+  }
+  .table td,
+  .table th {
+    padding: 0.45rem 0.5rem;
+    font-size: 0.8rem;
+  }
+}
+
+.htmx-indicator {
+  opacity: 0;
+  transition: opacity 150ms ease-in;
+}
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  opacity: 1;
+}

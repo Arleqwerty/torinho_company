@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Clientes{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center">
+    <div class="col">
+      <h1 class="page-title mb-1">Directorio de Clientes</h1>
+      <div class="text-muted small">Tiendas, friales, restaurantes y mayoristas · Listas de precios, límite de crédito y saldos pendientes.</div>
+    </div>
+    <div class="col-auto d-flex gap-2">
+      <a href="{% url 'sales:clients_map' %}" class="btn btn-secondary">
+        <i class="ti ti-map-pin me-1"></i>Ver Mapa GPS
+      </a>
+      {% if can_create %}
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-new-client">
+          <i class="ti ti-plus me-1"></i>Nuevo cliente
+        </button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards mb-4">
+  <div class="col-6 col-lg-4">
+    <div class="price-window">
+      <span class="pw-label">Saldo Total por Cobrar</span>
+      <span class="pw-value">Bs {{ total_balance|floatformat:2 }}</span>
+      <span class="pw-sub">{{ debtors_count }} clientes con saldo pendiente</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="price-window light">
+      <span class="pw-label">Clientes Activos</span>
+      <span class="pw-value">{{ clients|length }}</span>
+      <span class="pw-sub">{{ zones|length }} zonas en La Paz y El Alto</span>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="price-window light">
+      <span class="pw-label">Listas de Precios</span>
+      <span class="pw-value">2 NIVELES</span>
+      <span class="pw-sub">Estándar y Mayorista automáticos</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header py-2">
+    <form method="get" class="row g-2 w-100 align-items-center">
+      <div class="col-12 col-md-6">
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Buscar por nombre, contacto, teléfono o zona…" />
+      </div>
+      <div class="col-8 col-md-4">
+        <select name="zone" class="form-select form-select-sm" onchange="this.form.submit()">
+          <option value="">Todas las zonas</option>
+          {% for z in zones %}
+            <option value="{{ z }}" {% if z == zone %}selected{% endif %}>{{ z }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-4 col-md-2">
+        <button type="submit" class="btn btn-sm btn-primary w-100">Filtrar</button>
+      </div>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr>
+          <th>Cliente</th>
+          <th>Zona / Dirección</th>
+          <th>Tipo y Lista</th>
+          <th>Contacto</th>
+          <th class="text-end">Límite Créd.</th>
+          <th class="text-end">Saldo Pend.</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in clients %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ c.name }}</div>
+              {% if c.contact_name %}<div class="text-muted small">{{ c.contact_name }}</div>{% endif %}
+            </td>
+            <td class="small">
+              <div class="fw-medium">{{ c.zone|default:"La Paz" }}</div>
+              <div class="text-muted">{{ c.address }}</div>
+            </td>
+            <td>
+              <span class="badge bg-secondary-lt">{{ c.get_client_type_display }}</span>
+              {% if c.price_tier == "mayorista" %}
+                <span class="badge badge-deli">Mayorista</span>
+              {% endif %}
+            </td>
+            <td class="small text-nowrap">
+              <a href="tel:+591{{ c.phone }}" class="text-decoration-none me-2"><i class="ti ti-phone"></i> {{ c.phone }}</a>
+              <a href="https://wa.me/591{{ c.whatsapp|default:c.phone }}" target="_blank" class="text-success text-decoration-none"><i class="ti ti-brand-whatsapp"></i></a>
+            </td>
+            <td class="text-end tabular small text-muted">Bs {{ c.credit_limit|floatformat:2 }}</td>
+            <td class="text-end tabular fw-bold {% if c.current_balance > 0 %}text-danger{% else %}text-success{% endif %}">
+              Bs {{ c.current_balance|floatformat:2 }}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="text-center text-muted py-4">Sin clientes registrados.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_create %}
+<div class="modal modal-blur fade" id="modal-new-client" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'sales:client_create' %}" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title tf-narrow text-uppercase">Nuevo Cliente</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Nombre comercial</label>
+          <input type="text" name="name" class="form-control" required placeholder="Ej. Frial La Porteña" />
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label">Contacto</label>
+            <input type="text" name="contact_name" class="form-control" placeholder="Ej. Elena Apaza" />
+          </div>
+          <div class="col-6">
+            <label class="form-label">Teléfono / WhatsApp</label>
+            <input type="text" name="phone" class="form-control" required placeholder="71234567" />
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-5">
+            <label class="form-label">Zona</label>
+            <input type="text" name="zone" class="form-control" placeholder="Sopocachi / El Alto" />
+          </div>
+          <div class="col-7">
+            <label class="form-label">Dirección</label>
+            <input type="text" name="address" class="form-control" placeholder="Av. 20 de Octubre…" />
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-4">
+            <label class="form-label">Tipo</label>
+            <select name="client_type" class="form-select">
+              {% for val, label in type_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-4">
+            <label class="form-label">Lista precios</label>
+            <select name="price_tier" class="form-select">
+              {% for val, label in tier_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-4">
+            <label class="form-label">Límite Créd.</label>
+            <input type="number" step="50" name="credit_limit" value="2000" class="form-control tabular" />
+          </div>
+        </div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label">Latitud (opcional)</label>
+            <input type="number" step="0.0001" name="lat" class="form-control tabular" placeholder="-16.5089" />
+          </div>
+          <div class="col-6">
+            <label class="form-label">Longitud (opcional)</label>
+            <input type="number" step="0.0001" name="lng" class="form-control tabular" placeholder="-68.1310" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar cliente</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

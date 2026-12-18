@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Bitácora de Auditoría{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <h1 class="page-title mb-1">Bitácora Global de Auditoría</h1>
+  <div class="text-muted small">Registro inmutable de accesos, cambios de permisos y movimientos críticos.</div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr>
+          <th>Fecha / Hora</th>
+          <th>Usuario</th>
+          <th>Acción</th>
+          <th>Entidad</th>
+          <th>Detalle</th>
+          <th>IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+          <tr>
+            <td class="tabular text-nowrap small">{{ log.created_at|date:"d/m/Y H:i:s" }}</td>
+            <td class="small">{{ log.user.email|default:"Sistema" }}</td>
+            <td><span class="badge bg-secondary-lt">{{ log.action }}</span></td>
+            <td class="small text-muted">{{ log.model_name }}{% if log.object_id %} #{{ log.object_id }}{% endif %}</td>
+            <td class="small">{{ log.description }}</td>
+            <td class="tabular small text-muted">{{ log.ip_address|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="text-center text-muted py-4">Sin registros de auditoría aún.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

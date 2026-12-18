@@ -1,0 +1,237 @@
+{% load static %}
+<aside class="navbar navbar-vertical navbar-expand-lg tf-sidebar" data-bs-theme="dark">
+  <div class="container-fluid">
+    <button
+      class="navbar-toggler"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#sidebar-menu"
+      aria-controls="sidebar-menu"
+      aria-expanded="false"
+      aria-label="Abrir navegación"
+    >
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <h1 class="navbar-brand navbar-brand-autodark py-2">
+      <a href="{% url 'dashboard:panel' %}" class="d-flex align-items-center gap-2 text-decoration-none">
+        <img
+          src="{% static 'img/torinho-logo.png' %}"
+          alt="TORINHO"
+          width="38"
+          height="38"
+          style="border-radius: 6px; border: 1px solid rgba(255,246,232,0.22); object-fit: cover; flex: none;"
+        />
+        <span>
+          TORINHO
+          <small>CALIDAD Y SABOR</small>
+        </span>
+      </a>
+    </h1>
+
+    <div class="collapse navbar-collapse" id="sidebar-menu">
+      <ul class="navbar-nav pt-lg-2">
+        <li class="nav-item">
+          <a
+            class="nav-link {% if request.path == '/panel/' %}active{% endif %}"
+            href="{% url 'dashboard:panel' %}"
+          >
+            <span class="nav-link-icon"><i class="ti ti-layout-dashboard"></i></span>
+            <span class="nav-link-title">Panel</span>
+          </a>
+        </li>
+
+        {% if can_view.materia_prima or can_view.compras or can_view.recetas or can_view.produccion or can_view.productos %}
+          <li class="tf-sidebar-section">Inventarios y Producción</li>
+          {% if can_view.materia_prima %}
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/inventario/materia-prima/' in request.path %}active{% endif %}"
+                href="{% url 'inventory:raw_materials_list' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-box"></i></span>
+                <span class="nav-link-title">Materia Prima</span>
+              </a>
+            </li>
+          {% endif %}
+          {% if can_view.compras %}
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/inventario/compras/' in request.path %}active{% endif %}"
+                href="{% url 'inventory:purchases_list' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-shopping-cart"></i></span>
+                <span class="nav-link-title">Compras MP</span>
+              </a>
+            </li>
+          {% endif %}
+          {% if can_view.recetas %}
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/produccion/recetas/' in request.path %}active{% endif %}"
+                href="{% url 'production:recipes_list' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-clipboard-list"></i></span>
+                <span class="nav-link-title">Recetas</span>
+              </a>
+            </li>
+          {% endif %}
+          {% if can_view.produccion %}
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/produccion/ordenes/' in request.path %}active{% endif %}"
+                href="{% url 'production:orders_list' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-building-factory-2"></i></span>
+                <span class="nav-link-title">Producción</span>
+              </a>
+            </li>
+          {% endif %}
+          {% if can_view.productos %}
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/inventario/producto-terminado/' in request.path %}active{% endif %}"
+                href="{% url 'inventory:finished_products_list' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-package"></i></span>
+                <span class="nav-link-title">Prod. Terminado</span>
+              </a>
+            </li>
+          {% endif %}
+        {% endif %}
+
+        {% if can_view.pedidos or can_view.despacho or can_view.clientes or can_view.tesoreria %}
+          <li class="tf-sidebar-section">Comercial y Tesorería</li>
+          {% if can_view.pedidos %}
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/comercial/pedidos/' in request.path %}active{% endif %}"
+                href="{% url 'sales:orders_list' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-receipt-2"></i></span>
+                <span class="nav-link-title">Pedidos</span>
+              </a>
+            </li>
+          {% endif %}
+          {% if can_view.despacho %}
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/comercial/despacho/' in request.path %}active{% endif %}"
+                href="{% url 'sales:dispatch_board' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-truck-delivery"></i></span>
+                <span class="nav-link-title">Despacho y Notas</span>
+              </a>
+            </li>
+          {% endif %}
+          {% if can_view.clientes %}
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/comercial/clientes/' in request.path %}active{% endif %}"
+                href="{% url 'sales:clients_list' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-users"></i></span>
+                <span class="nav-link-title">Clientes</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/comercial/mapa/' in request.path %}active{% endif %}"
+                href="{% url 'sales:clients_map' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-map-pin"></i></span>
+                <span class="nav-link-title">Mapa GPS</span>
+              </a>
+            </li>
+          {% endif %}
+          {% if can_view.tesoreria %}
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/tesoreria/cobros/' in request.path %}active{% endif %}"
+                href="{% url 'treasury:collections' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-cash"></i></span>
+                <span class="nav-link-title">Cobros (CxC)</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/tesoreria/arqueo/' in request.path %}active{% endif %}"
+                href="{% url 'treasury:cash_and_cxp' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-cash-register"></i></span>
+                <span class="nav-link-title">Arqueo y CxP</span>
+              </a>
+            </li>
+          {% endif %}
+        {% endif %}
+
+        {% if can_view.contabilidad or can_view.reportes %}
+          <li class="tf-sidebar-section">Contabilidad SIN</li>
+          {% if can_view.contabilidad %}
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/contabilidad/diario/' in request.path %}active{% endif %}"
+                href="{% url 'accounting:journal_list' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-book-2"></i></span>
+                <span class="nav-link-title">Libro Diario</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/contabilidad/mayor/' in request.path %}active{% endif %}"
+                href="{% url 'accounting:ledger' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-scale"></i></span>
+                <span class="nav-link-title">Mayor (Cuentas T)</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/contabilidad/plan-cuentas/' in request.path %}active{% endif %}"
+                href="{% url 'accounting:accounts_config' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-building-bank"></i></span>
+                <span class="nav-link-title">Plan y Reglas SIN</span>
+              </a>
+            </li>
+          {% endif %}
+          {% if can_view.reportes %}
+            <li class="nav-item">
+              <a
+                class="nav-link {% if '/contabilidad/estados/' in request.path %}active{% endif %}"
+                href="{% url 'accounting:financial_statements' %}"
+              >
+                <span class="nav-link-icon"><i class="ti ti-report-analytics"></i></span>
+                <span class="nav-link-title">Estados Financieros</span>
+              </a>
+            </li>
+          {% endif %}
+        {% endif %}
+
+        <li class="tf-sidebar-section">Sistema</li>
+        {% if can_view.usuarios %}
+          <li class="nav-item">
+            <a
+              class="nav-link {% if '/usuarios/' in request.path %}active{% endif %}"
+              href="{% url 'accounts:users_list' %}"
+            >
+              <span class="nav-link-icon"><i class="ti ti-users-group"></i></span>
+              <span class="nav-link-title">Usuarios y Permisos</span>
+            </a>
+          </li>
+        {% endif %}
+        <li class="nav-item">
+          <a
+            class="nav-link {% if '/auditoria/' in request.path %}active{% endif %}"
+            href="{% url 'core:audit_log' %}"
+          >
+            <span class="nav-link-icon"><i class="ti ti-shield-check"></i></span>
+            <span class="nav-link-title">Auditoría</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</aside>

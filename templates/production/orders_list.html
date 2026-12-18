@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Órdenes de Producción{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center">
+    <div class="col">
+      <h1 class="page-title mb-1">Órdenes de Producción por Lote</h1>
+      <div class="text-muted small">
+        Descuenta materia prima (FEFO), calcula costo real + merma de proceso, ingresa Producto Terminado y genera el asiento contable automáticamente.
+      </div>
+    </div>
+    <div class="col-auto d-flex gap-2">
+      <a href="{% url 'production:recipes_list' %}" class="btn btn-secondary">
+        <i class="ti ti-clipboard-list me-1"></i>Ver Recetas
+      </a>
+      {% if can_create %}
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-new-prod">
+          <i class="ti ti-plus me-1"></i>Registrar producción
+        </button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards mb-4">
+  <div class="col-6 col-lg-4">
+    <div class="price-window">
+      <span class="pw-label">Costo Total Producido</span>
+      <span class="pw-value">Bs {{ total_produced_cost|floatformat:2 }}</span>
+      <span class="pw-sub">Transferido 1131 MP → 1132 PT</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="price-window light">
+      <span class="pw-label">Lotes Completados</span>
+      <span class="pw-value">{{ total_batches }}</span>
+      <span class="pw-sub">Contabilizados en Libro Diario</span>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="price-window light">
+      <span class="pw-label">Merma Promedio de Proceso</span>
+      <span class="pw-value">{{ avg_loss|floatformat:1 }}%</span>
+      <span class="pw-sub">Masa entrada vs. rendimiento real</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr>
+          <th>Lote</th>
+          <th>Fecha</th>
+          <th>Producto y Fórmula</th>
+          <th class="text-end">Rendimiento Real</th>
+          <th class="text-end">Merma Proc.</th>
+          <th class="text-end">Costo Real Lote</th>
+          <th class="text-end">Costo Unit.</th>
+          <th>Asiento</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+          <tr>
+            <td class="tf-narrow fw-bold">{{ o.code }}</td>
+            <td class="tabular small text-nowrap">{{ o.production_date|date:"d/m/Y" }}</td>
+            <td>
+              <div class="fw-medium">{{ o.product.name }}</div>
+              <div class="text-muted small">
+                {{ o.recipe.name }} (v{{ o.recipe.version }})
+                {% if o.override_request %}
+                  · <span class="badge bg-warning-lt">Sustitución #{{ o.override_request.pk }}</span>
+                {% endif %}
+              </div>
+            </td>
+            <td class="text-end tabular fw-semibold">
+              {{ o.actual_yield|floatformat:1 }} {{ o.product.unit_label }}
+              <div class="text-muted" style="font-size: 0.7rem;">Plan: {{ o.planned_yield|floatformat:1 }}</div>
+            </td>
+            <td class="text-end tabular small">{{ o.process_loss_pct|floatformat:1 }}%</td>
+            <td class="text-end tabular fw-bold">Bs {{ o.total_cost|floatformat:2 }}</td>
+            <td class="text-end tabular">Bs {{ o.unit_cost|floatformat:2 }}/{{ o.product.unit_label }}</td>
+            <td>
+              {% if o.journal_entry %}
+                <a href="{% url 'accounting:journal_list' %}?q={{ o.journal_entry.entry_number }}" class="badge badge-deli text-decoration-none">
+                  {{ o.journal_entry.entry_number }}
+                </a>
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="8" class="text-center text-muted py-4">Aún no hay lotes de producción registrados.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_create %}
+<div class="modal modal-blur fade" id="modal-new-prod" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'production:order_create' %}" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title tf-narrow text-uppercase">Registrar Lote de Producción</h5>
+          <div class="small text-muted">Descuenta MP automáticamente, ingresa PT y genera el asiento 1132 vs 1131.</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-bold">Receta / Producto a producir</label>
+          <select name="recipe_id" class="form-select" required>
+            {% for r in recipes %}
+              <option value="{{ r.pk }}">{{ r.product.code }} · {{ r.product.name }} — {{ r.name }} (Base {{ r.base_yield_kg|floatformat:0 }} {{ r.product.unit_label }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-4">
+            <label class="form-label small fw-bold">Fecha</label>
+            <input type="date" name="production_date" value="{{ today }}" class="form-control" required />
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-bold">Plan (kg/u)</label>
+            <input type="number" step="0.5" min="1" name="planned_yield" value="60" class="form-control tabular" required />
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-bold">Real obtenido</label>
+            <input type="number" step="0.5" min="1" name="actual_yield" value="60" class="form-control tabular" required />
+          </div>
+        </div>
+        {% if approved_overrides %}
+          <div class="mb-3">
+            <label class="form-label small fw-bold">Sustitución excepcional aprobada (opcional)</label>
+            <select name="override_request_id" class="form-select form-select-sm">
+              <option value="">Usar receta estándar vigente</option>
+              {% for ov in approved_overrides %}
+                <option value="{{ ov.pk }}">Solicitud #{{ ov.pk }} · {{ ov.recipe.name }} ({{ ov.reason|truncatechars:45 }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        {% endif %}
+        <div class="mb-0">
+          <label class="form-label small fw-bold">Observaciones</label>
+          <input type="text" name="notes" class="form-control" placeholder="Ej. Turno mañana, cocción normal" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Confirmar producción y contabilizar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

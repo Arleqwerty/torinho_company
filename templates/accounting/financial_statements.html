@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Estados Financieros{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center">
+    <div class="col">
+      <h1 class="page-title mb-1">Estados Financieros y Consolidación SIN</h1>
+      <div class="text-muted small">
+        Balance General, Estado de Resultados, Flujo de Caja y Bancos, Saldos CxC/CxP y Cierre Mensual de Períodos.
+      </div>
+    </div>
+    <div class="col-auto">
+      <a
+        href="{% url 'accounting:export_financial_excel' %}?from={{ from_str }}&to={{ to_str }}{% if only_validated %}&validated=1{% endif %}"
+        class="btn btn-primary"
+      >
+        <i class="ti ti-file-spreadsheet me-1"></i>Exportar Excel (.xlsx)
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Filtro de periodo -->
+<div class="card mb-4">
+  <div class="card-body py-2">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-6 col-md-3">
+        <label class="form-label small fw-bold">Desde</label>
+        <input type="date" name="from" value="{{ from_str }}" class="form-control form-control-sm" />
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small fw-bold">Hasta</label>
+        <input type="date" name="to" value="{{ to_str }}" class="form-control form-control-sm" />
+      </div>
+      <div class="col-8 col-md-4">
+        <label class="form-check mb-1">
+          <input class="form-check-input" type="checkbox" name="validated" value="1" {% if only_validated %}checked{% endif %} />
+          <span class="form-check-label small">Incluir solo asientos validados por Contabilidad</span>
+        </label>
+      </div>
+      <div class="col-4 col-md-2">
+        <button type="submit" class="btn btn-sm btn-primary w-100">Actualizar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 4 KPIs Financieros -->
+<div class="row row-cards mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="price-window">
+      <span class="pw-label">Total Activo</span>
+      <span class="pw-value">Bs {{ fs.total_activo|floatformat:2 }}</span>
+      <span class="pw-sub">{% if fs.balance_sheet_ok %}Balance General CUADRADO{% else %}REVISAR DESCUADRE{% endif %}</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window">
+      <span class="pw-label">Utilidad Neta (Período)</span>
+      <span class="pw-value">Bs {{ fs.utilidad_neta|floatformat:2 }}</span>
+      <span class="pw-sub">Bruta: Bs {{ fs.utilidad_bruta|floatformat:2 }}</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Caja y Bancos (1111+1112)</span>
+      <span class="pw-value">Bs {{ fs.cash_ending|floatformat:2 }}</span>
+      <span class="pw-sub">Flujo neto: Bs {{ fs.cash_net|floatformat:2 }}</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">CxC / CxP (Mayor)</span>
+      <span class="pw-value">Bs {{ fs.tax_summary.cxc_saldo|floatformat:2 }}</span>
+      <span class="pw-sub">CxP Proveedores: Bs {{ fs.tax_summary.cxp_saldo|floatformat:2 }}</span>
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards mb-4">
+  <!-- 1. Balance General -->
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title text-uppercase mb-0">1. Balance General (Al {{ to_str }})</h3>
+        {% if fs.balance_sheet_ok %}
+          <span class="badge badge-deli">A = P + PN (CUADRA)</span>
+        {% else %}
+          <span class="badge badge-cured">DESCUADRADO</span>
+        {% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm card-table mb-0">
+          <tbody>
+            <tr style="background: var(--tf-paper-deep);"><th colspan="2" class="tf-narrow">ACTIVO CORRIENTE</th></tr>
+            {% for r in fs.activo_corriente %}
+              <tr><td class="small">{{ r.code }} · {{ r.name }}</td><td class="text-end tabular small">Bs {{ r.balance|floatformat:2 }}</td></tr>
+            {% endfor %}
+            <tr style="background: var(--tf-paper-deep);"><th colspan="2" class="tf-narrow">ACTIVO NO CORRIENTE</th></tr>
+            {% for r in fs.activo_no_corriente %}
+              <tr><td class="small">{{ r.code }} · {{ r.name }}</td><td class="text-end tabular small">Bs {{ r.balance|floatformat:2 }}</td></tr>
+            {% endfor %}
+            <tr class="fw-bold"><td>TOTAL ACTIVO</td><td class="text-end tabular">Bs {{ fs.total_activo|floatformat:2 }}</td></tr>
+
+            <tr style="background: var(--tf-paper-deep);"><th colspan="2" class="tf-narrow">PASIVO Y PATRIMONIO</th></tr>
+            {% for r in fs.pasivo_corriente %}
+              <tr><td class="small">{{ r.code }} · {{ r.name }}</td><td class="text-end tabular small">Bs {{ r.balance|floatformat:2 }}</td></tr>
+            {% endfor %}
+            {% for r in fs.pasivo_no_corriente %}
+              <tr><td class="small">{{ r.code }} · {{ r.name }}</td><td class="text-end tabular small">Bs {{ r.balance|floatformat:2 }}</td></tr>
+            {% endfor %}
+            {% for r in fs.patrimonio %}
+              <tr><td class="small">{{ r.code }} · {{ r.name }}</td><td class="text-end tabular small">Bs {{ r.balance|floatformat:2 }}</td></tr>
+            {% endfor %}
+            <tr><td class="small fw-semibold">3132 · Resultado de la Gestión</td><td class="text-end tabular small fw-semibold">Bs {{ fs.resultado_gestion|floatformat:2 }}</td></tr>
+            <tr class="fw-bold"><td>TOTAL PASIVO + PATRIMONIO</td><td class="text-end tabular">Bs {{ fs.total_pasivo_patrimonio|floatformat:2 }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Estado de Resultados + Resumen Tributario -->
+  <div class="col-12 col-lg-6 d-flex flex-column gap-3">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">2. Estado de Resultados ({{ from_str }} a {{ to_str }})</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm card-table mb-0">
+          <tbody>
+            <tr style="background: var(--tf-paper-deep);"><th colspan="2" class="tf-narrow">INGRESOS</th></tr>
+            {% for r in fs.ingresos %}
+              <tr><td class="small">{{ r.code }} · {{ r.name }}</td><td class="text-end tabular small">Bs {{ r.balance|floatformat:2 }}</td></tr>
+            {% empty %}
+              <tr><td colspan="2" class="small text-muted">Sin ingresos en el período.</td></tr>
+            {% endfor %}
+            <tr style="background: var(--tf-paper-deep);"><th colspan="2" class="tf-narrow">(-) COSTO DE VENTAS</th></tr>
+            {% for r in fs.costos %}
+              <tr><td class="small">{{ r.code }} · {{ r.name }}</td><td class="text-end tabular small text-danger">- Bs {{ r.balance|floatformat:2 }}</td></tr>
+            {% endfor %}
+            <tr class="fw-semibold"><td>UTILIDAD BRUTA</td><td class="text-end tabular">Bs {{ fs.utilidad_bruta|floatformat:2 }}</td></tr>
+            <tr style="background: var(--tf-paper-deep);"><th colspan="2" class="tf-narrow">(-) GASTOS OPERATIVOS / PROMOCIONES / MERMAS</th></tr>
+            {% for r in fs.gastos %}
+              <tr><td class="small">{{ r.code }} · {{ r.name }}</td><td class="text-end tabular small text-danger">- Bs {{ r.balance|floatformat:2 }}</td></tr>
+            {% endfor %}
+            <tr class="fw-bold"><td>UTILIDAD NETA DEL PERÍODO</td><td class="text-end tabular">Bs {{ fs.utilidad_neta|floatformat:2 }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Resumen Tributario SIN -->
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Resumen Tributario (13% IVA · 11% = 8% IUE + 3% IT)</h3>
+      </div>
+      <div class="card-body py-2">
+        <div class="dotted-row"><span>1125 Crédito Fiscal IVA (13%)</span><span class="lead-dots"></span><strong class="tabular">Bs {{ fs.tax_summary.credito_fiscal_iva|floatformat:2 }}</strong></div>
+        <div class="dotted-row"><span>2121 Débito Fiscal IVA (13%)</span><span class="lead-dots"></span><strong class="tabular">Bs {{ fs.tax_summary.debito_fiscal_iva|floatformat:2 }}</strong></div>
+        <div class="dotted-row"><span>2123 Retenciones IUE por Pagar (8%)</span><span class="lead-dots"></span><strong class="tabular">Bs {{ fs.tax_summary.retencion_iue_8|floatformat:2 }}</strong></div>
+        <div class="dotted-row"><span>2124 Retenciones IT por Pagar (3%)</span><span class="lead-dots"></span><strong class="tabular">Bs {{ fs.tax_summary.retencion_it_3|floatformat:2 }}</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row row-cards">
+  <!-- 3. Flujo de Caja y Bancos -->
+  <div class="col-12 col-lg-8">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title text-uppercase mb-0">3. Flujo de Caja y Bancos (1111 + 1112)</h3>
+        <span class="small tabular">Entradas: <strong class="text-success">Bs {{ fs.cash_in|floatformat:2 }}</strong> · Salidas: <strong class="text-danger">Bs {{ fs.cash_out|floatformat:2 }}</strong></span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-vcenter card-table mb-0">
+          <thead>
+            <tr><th>Fecha</th><th>Asiento</th><th>Cuenta</th><th>Concepto</th><th class="text-end">Entrada</th><th class="text-end">Salida</th></tr>
+          </thead>
+          <tbody>
+            {% for l in fs.cash_movements %}
+              <tr>
+                <td class="small tabular text-nowrap">{{ l.entry.entry_date|date:"d/m/Y" }}</td>
+                <td class="tf-narrow fw-bold">{{ l.entry.entry_number }}</td>
+                <td class="small">{{ l.account_code }}</td>
+                <td class="small">{{ l.memo|default:l.entry.description }}</td>
+                <td class="text-end tabular text-success">{% if l.debit > 0 %}Bs {{ l.debit|floatformat:2 }}{% endif %}</td>
+                <td class="text-end tabular text-danger">{% if l.credit > 0 %}Bs {{ l.credit|floatformat:2 }}{% endif %}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6" class="text-center text-muted py-3">Sin movimientos de caja/bancos en el rango.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Cierre Mensual de Períodos -->
+  <div class="col-12 col-lg-4">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">4. Cierre Mensual de Períodos</h3>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for p in periods %}
+          <div class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+              <strong class="tabular">{{ p.year }}-{{ p.month|stringformat:"02d" }}</strong>
+              {% if p.is_closed %}
+                <span class="badge badge-cured ms-1">CERRADO</span>
+              {% else %}
+                <span class="badge badge-deli ms-1">ABIERTO</span>
+              {% endif %}
+            </div>
+            {% if can_close %}
+              <form method="post" action="{% url 'accounting:toggle_period_close' p.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm {% if p.is_closed %}btn-secondary{% else %}btn-outline-danger{% endif %}">
+                  {% if p.is_closed %}Reabrir{% else %}Cerrar mes{% endif %}
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}Plan de Cuentas y Reglas SIN{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center">
+    <div class="col">
+      <h1 class="page-title mb-1">Plan de Cuentas y Reglas Tributarias</h1>
+      <div class="text-muted small">
+        87% Inventario / 13% Crédito Fiscal · Impuesto/Retención 11% (8% IUE + 3% IT) · Simulador en vivo HTMX.
+      </div>
+    </div>
+    {% if can_edit %}
+      <div class="col-auto">
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-new-acc">
+          <i class="ti ti-plus me-1"></i>Nueva cuenta
+        </button>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row row-cards">
+  <div class="col-12 col-lg-5 d-flex flex-column gap-3">
+    <!-- Reglas Tributarias -->
+    <form method="post" action="{% url 'accounting:update_config' %}" class="card">
+      {% csrf_token %}
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Parámetros Tributarios Configurables</h3>
+      </div>
+      <div class="card-body">
+        <div class="row g-2 mb-3">
+          <div class="col-4">
+            <label class="form-label small fw-bold">IVA / Créd. Fiscal</label>
+            <input type="number" step="0.01" name="iva_rate" value="{{ cfg.iva_rate }}" class="form-control tabular" {% if not can_edit %}disabled{% endif %} />
+            <div class="form-hint">0.13 = 13% (87% Inv.)</div>
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-bold">Impuesto IUE</label>
+            <input type="number" step="0.01" name="iue_retention_rate" value="{{ cfg.iue_retention_rate }}" class="form-control tabular" {% if not can_edit %}disabled{% endif %} />
+            <div class="form-hint">0.08 = 8% IUE</div>
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-bold">Impuesto IT</label>
+            <input type="number" step="0.01" name="it_retention_rate" value="{{ cfg.it_retention_rate }}" class="form-control tabular" {% if not can_edit %}disabled{% endif %} />
+            <div class="form-hint">0.03 = 3% IT (Total 11%)</div>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-bold">Modalidad Contable de Ventas</label>
+          <select name="sales_tax_mode" class="form-select" {% if not can_edit %}disabled{% endif %}>
+            {% for val, label in sales_modes %}
+              <option value="{{ val }}" {% if val == cfg.sales_tax_mode %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% if can_edit %}
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i class="ti ti-device-floppy me-1"></i>Guardar reglas
+          </button>
+        {% endif %}
+      </div>
+    </form>
+
+    <!-- Simulador HTMX de Asiento de Compra -->
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Simulador de Asiento de Compra (HTMX)</h3>
+      </div>
+      <div class="card-body">
+        <form
+          class="row g-2 mb-3"
+          hx-get="{% url 'accounting:simulate_purchase' %}"
+          hx-target="#sim-preview-box"
+          hx-trigger="load, change, keyup delay:200ms from:input"
+        >
+          <div class="col-5">
+            <label class="form-label small fw-bold">Monto (Bs)</label>
+            <input type="number" name="amount" value="1000" step="10" min="0" class="form-control tabular" />
+          </div>
+          <div class="col-7">
+            <label class="form-label small fw-bold">Modalidad</label>
+            <select name="invoice_type" class="form-select">
+              <option value="con_factura">Con Factura (87% Inv / 13% IVA)</option>
+              <option value="sin_factura_retencion_11">Sin Factura c/ 11% (8% IUE + 3% IT)</option>
+              <option value="sin_factura_sin_retencion">Sin Factura (100% Inv)</option>
+            </select>
+          </div>
+        </form>
+        <div id="sim-preview-box">
+          <div class="text-muted small">Calculando asiento…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Catálogo de Cuentas -->
+  <div class="col-12 col-lg-7">
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Catálogo de Cuentas ({{ accounts|length }})</h3>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Cuenta</th>
+              <th>Grupo</th>
+              <th>Clasificación</th>
+              <th>Saldo Normal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for acc in accounts %}
+              <tr>
+                <td class="tf-narrow fw-bold">{{ acc.code }}</td>
+                <td class="fw-medium">{{ acc.name }}</td>
+                <td class="small text-muted">{{ acc.get_account_type_display }}</td>
+                <td class="small text-muted">{{ acc.get_subtype_display }}</td>
+                <td>
+                  <span class="badge {% if acc.normal_balance == 'debe' %}bg-secondary-lt{% else %}badge-deli{% endif %}">
+                    {{ acc.normal_balance|upper }}
+                  </span>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if can_edit %}
+<div class="modal modal-blur fade" id="modal-new-acc" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'accounting:create_account' %}" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title tf-narrow text-uppercase">Nueva Cuenta Contable</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2 mb-3">
+          <div class="col-5">
+            <label class="form-label">Código</label>
+            <input type="text" name="code" class="form-control" required placeholder="Ej. 6132" />
+          </div>
+          <div class="col-7">
+            <label class="form-label">Grupo</label>
+            <select name="account_type" class="form-select">
+              <option value="activo">Activo</option>
+              <option value="pasivo">Pasivo</option>
+              <option value="patrimonio">Patrimonio</option>
+              <option value="ingreso">Ingreso</option>
+              <option value="costo">Costo</option>
+              <option value="gasto" selected>Gasto</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Nombre de la cuenta</label>
+          <input type="text" name="name" class="form-control" required placeholder="Ej. Energía Eléctrica Planta" />
+        </div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label">Clasificación</label>
+            <select name="subtype" class="form-select">
+              <option value="corriente">Corriente</option>
+              <option value="no_corriente">No Corriente</option>
+              <option value="patrimonio">Patrimonio</option>
+              <option value="resultado" selected>Resultado</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label">Saldo Normal</label>
+            <select name="normal_balance" class="form-select">
+              <option value="debe" selected>Deudor (DEBE)</option>
+              <option value="haber">Acreedor (HABER)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Crear cuenta</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

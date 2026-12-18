@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Panel Gerencial{% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center g-2">
+    <div class="col d-flex align-items-center gap-3">
+      <img
+        src="{% static 'img/torinho-logo.png' %}"
+        alt="TORINHO · Calidad y Sabor"
+        width="46"
+        height="46"
+        class="d-none d-sm-block"
+        style="border-radius: 8px; border: 1px solid var(--tf-line); box-shadow: 0 2px 8px rgba(34,31,26,0.12); object-fit: cover; flex: none;"
+      />
+      <div>
+        <h1 class="page-title mb-1">Panel Gerencial · TORINHO</h1>
+        <div class="text-muted small">
+          <strong>{{ request.user.full_name }}</strong> ({{ role_label }}) · Calidad y Sabor · Dashboards operativos y contables en tiempo real.
+        </div>
+      </div>
+    </div>
+    <div class="col-auto d-flex flex-wrap gap-2">
+      {% if can_view.compras %}
+        <a href="{% url 'inventory:purchases_list' %}" class="btn btn-secondary btn-sm">
+          <i class="ti ti-shopping-cart me-1"></i>Compra MP
+        </a>
+      {% endif %}
+      {% if can_view.pedidos %}
+        <a href="{% url 'sales:orders_list' %}" class="btn btn-primary btn-sm">
+          <i class="ti ti-plus me-1"></i>Nuevo Pedido
+        </a>
+      {% endif %}
+      {% if can_view.reportes %}
+        <a href="{% url 'accounting:financial_statements' %}" class="btn btn-secondary btn-sm">
+          <i class="ti ti-report-analytics me-1"></i>Estados Financieros
+        </a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- 4 Ventanas oscuras de balanza (.price-window) -->
+<div class="row row-cards mb-3">
+  <div class="col-6 col-lg-3">
+    <div class="price-window">
+      <span class="pw-label">Ventas del Mes (4111)</span>
+      <span class="pw-value">Bs {{ fs.total_ingresos|floatformat:2 }}</span>
+      <span class="pw-sub">Utilidad Neta: Bs {{ fs.utilidad_neta|floatformat:2 }}</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window">
+      <span class="pw-label">Por Cobrar (CxC 1121)</span>
+      <span class="pw-value">Bs {{ fs.tax_summary.cxc_saldo|floatformat:2 }}</span>
+      <span class="pw-sub">Caja + Bancos: Bs {{ fs.cash_ending|floatformat:2 }}</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Inventarios (MP + PT)</span>
+      <span class="pw-value">Bs {{ mp_value|add:pt_value|floatformat:2 }}</span>
+      <span class="pw-sub">{{ low_rm_count }} ítems MP en rojo</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Partida Doble / Balance</span>
+      <span class="pw-value">{% if fs.balance_sheet_ok %}CUADRADO{% else %}REVISAR{% endif %}</span>
+      <span class="pw-sub">{{ pending_journal }} asientos por validar · {{ pending_recipes }} recetas</span>
+    </div>
+  </div>
+</div>
+
+<!-- Alertas operativas rápidas -->
+{% if low_rm_count > 0 or pending_recipes > 0 or pending_dispatch > 0 %}
+  <div class="row row-cards mb-3">
+    {% if low_rm_count > 0 and can_view.materia_prima %}
+      <div class="col-12 col-md-4">
+        <a href="{% url 'inventory:raw_materials_list' %}?low=1" class="card card-body text-decoration-none border-danger py-2">
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-danger small"><i class="ti ti-alert-triangle me-1"></i>{{ low_rm_count }} MP bajo stock mínimo</span>
+            <span class="badge badge-cured">Comprar</span>
+          </div>
+        </a>
+      </div>
+    {% endif %}
+    {% if pending_recipes > 0 and can_view.recetas %}
+      <div class="col-12 col-md-4">
+        <a href="{% url 'production:recipe_requests_list' %}" class="card card-body text-decoration-none border-warning py-2">
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-dark small"><i class="ti ti-shield-lock me-1"></i>{{ pending_recipes }} solicitudes de receta</span>
+            <span class="badge bg-warning-lt">Autorizar</span>
+          </div>
+        </a>
+      </div>
+    {% endif %}
+    {% if pending_dispatch > 0 and can_view.despacho %}
+      <div class="col-12 col-md-4">
+        <a href="{% url 'sales:dispatch_board' %}" class="card card-body text-decoration-none py-2">
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="fw-bold text-dark small"><i class="ti ti-truck-delivery me-1"></i>{{ pending_dispatch }} pedidos por despachar</span>
+            <span class="badge badge-deli">Emitir Nota</span>
+          </div>
+        </a>
+      </div>
+    {% endif %}
+  </div>
+{% endif %}
+
+<!-- FILA DE DASHBOARDS 1: Evolución Operativa (10 días) + Conciliación de Cobranza -->
+<div class="row row-cards mb-3">
+  <div class="col-12 col-xl-8">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title text-uppercase mb-0">Movimiento Operativo · Últimos 10 Días (Bs)</h3>
+        <span class="small text-muted">Ventas · Compras MP · Producción</span>
+      </div>
+      <div class="card-body">
+        <div id="chart-trend" style="min-height: 270px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Cobranza y Salidas Especiales</h3>
+      </div>
+      <div class="card-body d-flex align-items-center justify-content-center">
+        <div id="chart-collections" style="width: 100%; min-height: 270px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FILA DE DASHBOARDS 2: Rentabilidad (P&L) + Inventarios MP/PT + Top Productos -->
+<div class="row row-cards mb-3">
+  <div class="col-12 col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Estado de Resultados (Mes)</h3>
+      </div>
+      <div class="card-body">
+        <div id="chart-pnl" style="min-height: 245px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Composición de Inventarios (Bs)</h3>
+      </div>
+      <div class="card-body d-flex align-items-center justify-content-center">
+        <div id="chart-inventory" style="width: 100%; min-height: 245px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title text-uppercase mb-0">Top 6 Producto Terminado (Bs)</h3>
+      </div>
+      <div class="card-body">
+        <div id="chart-top-pt" style="min-height: 245px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tablas operativas + Bitácora HTMX -->
+<div class="row row-cards">
+  <div class="col-12 col-lg-7">
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title text-uppercase mb-0">Pedidos y Notas Recientes</h3>
+        {% if can_view.pedidos %}<a href="{% url 'sales:orders_list' %}" class="small">Ver todos</a>{% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-vcenter card-table mb-0">
+          <thead><tr><th>Código / Nota</th><th>Cliente</th><th class="text-end">Cobrable</th><th>Estado</th></tr></thead>
+          <tbody>
+            {% for o in recent_orders %}
+              <tr>
+                <td class="tf-narrow fw-bold">{{ o.sales_note_number|default:o.code }}</td>
+                <td class="small">{{ o.client.name }}</td>
+                <td class="text-end tabular small fw-semibold">Bs {{ o.billable_total|floatformat:2 }}</td>
+                <td><span class="badge {% if o.status == 'entregado' %}badge-deli{% else %}bg-warning-lt{% endif %}">{{ o.get_status_display }}</span></td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-3">Sin pedidos aún.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title text-uppercase mb-0">Lotes de Producción Recientes</h3>
+        {% if can_view.produccion %}<a href="{% url 'production:orders_list' %}" class="small">Ver producción</a>{% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-vcenter card-table mb-0">
+          <thead><tr><th>Lote</th><th>Producto</th><th class="text-end">Real</th><th class="text-end">Costo Real</th></tr></thead>
+          <tbody>
+            {% for b in recent_batches %}
+              <tr>
+                <td class="tf-narrow fw-bold">{{ b.code }}</td>
+                <td class="small">{{ b.product.name }}</td>
+                <td class="text-end tabular small">{{ b.actual_yield|floatformat:1 }} {{ b.product.unit_label }}</td>
+                <td class="text-end tabular small fw-semibold">Bs {{ b.total_cost|floatformat:2 }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-3">Sin lotes registrados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title text-uppercase mb-0">Actividad Reciente (HTMX)</h3>
+        <button
+          type="button"
+          class="btn btn-sm btn-ghost-secondary"
+          hx-get="{% url 'dashboard:audit_partial' %}"
+          hx-target="#panel-audit-box"
+          hx-swap="innerHTML"
+        >
+          <i class="ti ti-refresh me-1"></i>Actualizar
+        </button>
+      </div>
+      <div id="panel-audit-box">
+        {% include "dashboard/_audit_table.html" %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{{ trend_chart|json_script:"data-trend" }}
+{{ collections_chart|json_script:"data-collections" }}
+{{ pnl_chart|json_script:"data-pnl" }}
+{{ inventory_chart|json_script:"data-inventory" }}
+{{ pt_chart|json_script:"data-top-pt" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
+<script>
+  const bsFmt = (v) => "Bs " + Number(v || 0).toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fontFam = "Archivo, system-ui, sans-serif";
+
+  const trend = JSON.parse(document.getElementById("data-trend").textContent);
+  new ApexCharts(document.querySelector("#chart-trend"), {
+    chart: { type: "bar", height: 270, fontFamily: fontFam, toolbar: { show: false } },
+    colors: ["#2e6b50", "#b23a2e", "#d9a441"],
+    series: [
+      { name: "Ventas (Bs)", data: trend.sales },
+      { name: "Compras MP (Bs)", data: trend.purchases },
+      { name: "Producción (Bs)", data: trend.production },
+    ],
+    xaxis: { categories: trend.labels, labels: { style: { fontSize: "11px" } } },
+    yaxis: { labels: { formatter: (v) => "Bs " + Math.round(v) } },
+    plotOptions: { bar: { borderRadius: 3, columnWidth: "58%" } },
+    dataLabels: { enabled: false },
+    grid: { borderColor: "#d8cfbe", strokeDashArray: 3 },
+    tooltip: { y: { formatter: bsFmt } },
+    legend: { position: "top" },
+  }).render();
+
+  const col = JSON.parse(document.getElementById("data-collections").textContent);
+  new ApexCharts(document.querySelector("#chart-collections"), {
+    chart: { type: "donut", height: 270, fontFamily: fontFam },
+    labels: col.labels,
+    series: col.values,
+    colors: ["#2e6b50", "#b23a2e", "#d9a441"],
+    legend: { position: "bottom", fontSize: "12px" },
+    tooltip: { y: { formatter: bsFmt } },
+    dataLabels: { enabled: true, formatter: (val) => Math.round(val) + "%" },
+  }).render();
+
+  const pnl = JSON.parse(document.getElementById("data-pnl").textContent);
+  new ApexCharts(document.querySelector("#chart-pnl"), {
+    chart: { type: "bar", height: 245, fontFamily: fontFam, toolbar: { show: false } },
+    series: [{ name: "Importe", data: pnl.values }],
+    xaxis: { categories: pnl.labels, labels: { style: { fontSize: "11px" } } },
+    yaxis: { labels: { formatter: (v) => "Bs " + Math.round(v) } },
+    plotOptions: { bar: { distributed: true, borderRadius: 4, columnWidth: "52%" } },
+    colors: ["#2e6b50", "#b23a2e", "#d9a441", "#3b1512"],
+    legend: { show: false },
+    dataLabels: { enabled: false },
+    grid: { borderColor: "#d8cfbe", strokeDashArray: 3 },
+    tooltip: { y: { formatter: bsFmt } },
+  }).render();
+
+  const inv = JSON.parse(document.getElementById("data-inventory").textContent);
+  new ApexCharts(document.querySelector("#chart-inventory"), {
+    chart: { type: "donut", height: 245, fontFamily: fontFam },
+    labels: inv.labels,
+    series: inv.values,
+    colors: ["#b23a2e", "#d9a441", "#2e6b50"],
+    legend: { position: "bottom", fontSize: "11px" },
+    tooltip: { y: { formatter: bsFmt } },
+    dataLabels: { enabled: true, formatter: (val) => Math.round(val) + "%" },
+  }).render();
+
+  const pt = JSON.parse(document.getElementById("data-top-pt").textContent);
+  new ApexCharts(document.querySelector("#chart-top-pt"), {
+    chart: { type: "bar", height: 245, fontFamily: fontFam, toolbar: { show: false } },
+    series: [{ name: "Valorizado", data: pt.values }],
+    xaxis: { categories: pt.labels, labels: { formatter: (v) => "Bs " + Math.round(v), style: { fontSize: "10px" } } },
+    plotOptions: { bar: { horizontal: true, borderRadius: 3, barHeight: "62%" } },
+    colors: ["#3b1512"],
+    dataLabels: { enabled: false },
+    grid: { borderColor: "#d8cfbe", strokeDashArray: 3 },
+    tooltip: { y: { formatter: bsFmt } },
+  }).render();
+</script>
+{% endblock %}

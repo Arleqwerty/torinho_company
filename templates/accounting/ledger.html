@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Libro Mayor (Cuentas en T){% endblock %}
+
+{% block content %}
+<div class="page-header d-print-none mb-3">
+  <div class="row align-items-center">
+    <div class="col">
+      <h1 class="page-title mb-1">Libro Mayor · Cuentas en T</h1>
+      <div class="text-muted small">Mayorización automática por cuenta contable · Cargos (Debe), Abonos (Haber) y saldo acumulado.</div>
+    </div>
+    <div class="col-auto">
+      <a href="{% url 'accounting:journal_list' %}" class="btn btn-secondary">
+        <i class="ti ti-book-2 me-1"></i>Ir al Libro Diario
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-12 col-md-5">
+        <label class="form-label small fw-bold">Cuenta contable</label>
+        <select name="account_id" class="form-select" onchange="this.form.submit()">
+          {% for acc in accounts %}
+            <option value="{{ acc.pk }}" {% if selected and acc.pk == selected.pk %}selected{% endif %}>
+              {{ acc.code }} · {{ acc.name }} ({{ acc.normal_balance|upper }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-bold">Desde</label>
+        <input type="date" name="from" value="{{ from_str }}" class="form-control" />
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-bold">Hasta</label>
+        <input type="date" name="to" value="{{ to_str }}" class="form-control" />
+      </div>
+      <div class="col-8 col-md-2">
+        <label class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="validated" value="1" {% if only_validated %}checked{% endif %} />
+          <span class="form-check-label small">Solo validados</span>
+        </label>
+      </div>
+      <div class="col-4 col-md-1">
+        <button type="submit" class="btn btn-primary w-100">Ver</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if ledger %}
+<div class="row row-cards mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="price-window">
+      <span class="pw-label">Saldo Final</span>
+      <span class="pw-value">Bs {{ ledger.closing_balance|floatformat:2 }}</span>
+      <span class="pw-sub">Naturaleza: {{ ledger.account.get_normal_balance_display }}</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Saldo Anterior</span>
+      <span class="pw-value">Bs {{ ledger.opening_balance|floatformat:2 }}</span>
+      <span class="pw-sub">Antes de {{ from_str }}</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Total Debe</span>
+      <span class="pw-value">Bs {{ ledger.total_debit|floatformat:2 }}</span>
+      <span class="pw-sub">{{ ledger.debit_rows|length }} cargos</span>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="price-window light">
+      <span class="pw-label">Total Haber</span>
+      <span class="pw-value">Bs {{ ledger.total_credit|floatformat:2 }}</span>
+      <span class="pw-sub">{{ ledger.credit_rows|length }} abonos</span>
+    </div>
+  </div>
+</div>
+
+<!-- Vista visual de Cuenta en T -->
+<div class="card mb-4">
+  <div class="card-header text-center d-block" style="border-bottom: 2px solid var(--tf-ink);">
+    <div class="tf-narrow fs-2 fw-bold text-uppercase">{{ ledger.account.code }} · {{ ledger.account.name }}</div>
+    <div class="small text-muted text-uppercase">
+      {{ ledger.account.get_account_type_display }} · {{ ledger.account.get_subtype_display }}
+    </div>
+  </div>
+  <div class="row g-0">
+    <div class="col-12 col-md-6 p-3" style="border-right: 2px solid var(--tf-ink);">
+      <div class="d-flex justify-content-between border-bottom pb-2 mb-2 small fw-bold text-uppercase text-muted">
+        <span>DEBE (Cargos)</span>
+        <span class="tabular text-dark">Bs {{ ledger.total_debit|floatformat:2 }}</span>
+      </div>
+      {% for row in ledger.debit_rows %}
+        <div class="d-flex justify-content-between small py-1 border-bottom">
+          <div>
+            <strong class="tf-narrow">{{ row.entry.entry_number }}</strong>
+            <span class="text-muted">({{ row.entry.entry_date|date:"d/m" }})</span>
+            <div class="text-muted" style="font-size: 0.74rem;">{{ row.line.memo|default:row.entry.description }}</div>
+          </div>
+          <span class="tabular fw-semibold text-nowrap">Bs {{ row.debit|floatformat:2 }}</span>
+        </div>
+      {% empty %}
+        <div class="text-muted small text-center py-3">Sin cargos en el período.</div>
+      {% endfor %}
+    </div>
+    <div class="col-12 col-md-6 p-3">
+      <div class="d-flex justify-content-between border-bottom pb-2 mb-2 small fw-bold text-uppercase text-muted">
+        <span>HABER (Abonos)</span>
+        <span class="tabular text-dark">Bs {{ ledger.total_credit|floatformat:2 }}</span>
+      </div>
+      {% for row in ledger.credit_rows %}
+        <div class="d-flex justify-content-between small py-1 border-bottom">
+          <div>
+            <strong class="tf-narrow">{{ row.entry.entry_number }}</strong>
+            <span class="text-muted">({{ row.entry.entry_date|date:"d/m" }})</span>
+            <div class="text-muted" style="font-size: 0.74rem;">{{ row.line.memo|default:row.entry.description }}</div>
+          </div>
+          <span class="tabular fw-semibold text-nowrap">Bs {{ row.credit|floatformat:2 }}</span>
+        </div>
+      {% empty %}
+        <div class="text-muted small text-center py-3">Sin abonos en el período.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Detalle cronológico -->
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title text-uppercase mb-0">Detalle Cronológico y Saldo Acumulado</h3>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Asiento</th>
+          <th>Origen</th>
+          <th>Concepto</th>
+          <th class="text-end">Debe</th>
+          <th class="text-end">Haber</th>
+          <th class="text-end">Saldo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in ledger.movements %}
+          <tr>
+            <td class="tabular small text-nowrap">{{ row.entry.entry_date|date:"d/m/Y" }}</td>
+            <td class="tf-narrow fw-bold">{{ row.entry.entry_number }}</td>
+            <td><span class="badge bg-secondary-lt">{{ row.entry.get_source_type_display }}</span></td>
+            <td class="small">{{ row.line.memo|default:row.entry.description }}</td>
+            <td class="text-end tabular">{% if row.debit > 0 %}{{ row.debit|floatformat:2 }}{% endif %}</td>
+            <td class="text-end tabular">{% if row.credit > 0 %}{{ row.credit|floatformat:2 }}{% endif %}</td>
+            <td class="text-end tabular fw-bold">Bs {{ row.running_balance|floatformat:2 }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="text-center text-muted py-4">Sin movimientos en este rango.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
